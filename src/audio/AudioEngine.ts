@@ -6,6 +6,11 @@ export class AudioEngine {
   private buffers: LoadedSamples | null = null;
   private initialization: Promise<void> | null = null;
   private readonly loader = new SampleLoader();
+  private readonly scheduledClicks = new Map<OscillatorNode, number>();
+
+  get currentTime(): number {
+    return this.context?.currentTime ?? 0;
+  }
 
   initialize(): Promise<void> {
     if (this.buffers && this.context?.state === "running") {
@@ -22,6 +27,10 @@ export class AudioEngine {
   }
 
   playSample(name: SampleName, velocity = 1): void {
+    this.playSampleAt(name, this.currentTime, velocity);
+  }
+
+  playSampleAt(name: SampleName, time: number, velocity = 1): void {
     const context = this.context;
     const buffer = this.buffers?.[name];
     if (!context || context.state !== "running" || !buffer) {
@@ -38,7 +47,44 @@ export class AudioEngine {
       source.disconnect();
       gain.disconnect();
     }, { once: true });
-    source.start();
+    source.start(Math.max(context.currentTime, time));
+  }
+
+  scheduleClick(time: number, accent: boolean): void {
+    const context = this.context;
+    if (!context || context.state !== "running") return;
+
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    const startTime = Math.max(context.currentTime, time);
+    oscillator.type = "sine";
+    oscillator.frequency.setValueAtTime(accent ? 1320 : 880, startTime);
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.exponentialRampToValueAtTime(accent ? 0.22 : 0.14, startTime + 0.003);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + 0.045);
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.addEventListener("ended", () => {
+      this.scheduledClicks.delete(oscillator);
+      oscillator.disconnect();
+      gain.disconnect();
+    }, { once: true });
+    this.scheduledClicks.set(oscillator, startTime);
+    oscillator.start(startTime);
+    oscillator.stop(startTime + 0.05);
+  }
+
+  cancelScheduledClicks(afterTime: number): void {
+    const context = this.context;
+    if (!context) return;
+    for (const [oscillator, startTime] of this.scheduledClicks) {
+      if (startTime < afterTime) continue;
+      try {
+        oscillator.stop(context.currentTime);
+      } catch {
+        this.scheduledClicks.delete(oscillator);
+      }
+    }
   }
 
   dispose(): void {
@@ -46,6 +92,7 @@ export class AudioEngine {
     this.context = null;
     this.buffers = null;
     this.initialization = null;
+    this.scheduledClicks.clear();
     if (context && context.state !== "closed") {
       void context.close();
     }

@@ -6,6 +6,9 @@ import App from "./App";
 const engineMock = vi.hoisted(() => ({
   initialize: vi.fn<() => Promise<void>>(),
   playSample: vi.fn(),
+  scheduleClick: vi.fn(),
+  cancelScheduledClicks: vi.fn(),
+  currentTime: 0,
   dispose: vi.fn(),
 }));
 
@@ -13,6 +16,9 @@ vi.mock("./audio/AudioEngine", () => ({
   AudioEngine: class {
     initialize = engineMock.initialize;
     playSample = engineMock.playSample;
+    scheduleClick = engineMock.scheduleClick;
+    cancelScheduledClicks = engineMock.cancelScheduledClicks;
+    get currentTime() { return engineMock.currentTime; }
     dispose = engineMock.dispose;
   },
 }));
@@ -24,6 +30,8 @@ afterEach(() => {
 beforeEach(() => {
   engineMock.initialize.mockReset().mockResolvedValue();
   engineMock.playSample.mockReset();
+  engineMock.scheduleClick.mockReset();
+  engineMock.cancelScheduledClicks.mockReset();
   engineMock.dispose.mockReset();
 });
 
@@ -37,7 +45,7 @@ describe("App audio setup and pads", () => {
     render(<App />);
 
     await user.click(screen.getByRole("button", { name: "Enable audio" }));
-    expect(screen.getByRole("status")).toHaveTextContent("Loading samples…");
+    expect(screen.getByText("Loading samples…")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Play Kick" })).toBeDisabled();
 
     finishInitialization();
@@ -70,5 +78,46 @@ describe("App audio setup and pads", () => {
     await user.click(await screen.findByRole("button", { name: "Play Kick" }));
 
     expect(engineMock.playSample).toHaveBeenCalledWith("kick");
+  });
+
+  it("configures time signature and loop length", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole("button", { name: "Enable audio" }));
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "Time signature numerator" }), "6");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Time signature denominator" }), "8");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Loop length in bars" }), "2");
+
+    expect(screen.getByRole("combobox", { name: "Time signature numerator" })).toHaveValue("6");
+    expect(screen.getByRole("combobox", { name: "Time signature denominator" })).toHaveValue("8");
+    expect(screen.getByRole("combobox", { name: "Loop length in bars" })).toHaveValue("2");
+  });
+
+  it("commits a typed tempo when the field loses focus", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole("button", { name: "Enable audio" }));
+    const tempo = screen.getByRole("spinbutton", { name: "Tempo (BPM)" });
+    await user.clear(tempo);
+    await user.type(tempo, "138");
+    await user.tab();
+    expect(tempo).toHaveValue(138);
+  });
+
+  it("locks configuration while the transport is running and allows stopping", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole("button", { name: "Enable audio" }));
+    await user.click(screen.getByRole("button", { name: "Play with count-in" }));
+
+    expect(screen.getByText("Count-in · pulse 1/4")).toBeInTheDocument();
+    expect(screen.getByRole("spinbutton", { name: "Tempo (BPM)" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Stop$/ })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: /^Stop$/ }));
+    expect(screen.getByText("Paused · bar 1 · pulse 1")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Resume" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Reset" }));
+    expect(screen.getByText("Stopped · loop start")).toBeInTheDocument();
   });
 });

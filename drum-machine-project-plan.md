@@ -217,7 +217,13 @@ application.
 -   Represent tempo and loop length explicitly.
 -   Calculate the duration of a beat, bar, and complete loop.
 -   Track playback position using the Web Audio clock.
--   Implement start, stop, and reset behavior.
+-   Implement start, stop, resume, and reset behavior. Stop pauses the
+    transport at its current loop position; resume continues from that
+    position, including across loop iterations. Reset stops playback and
+    returns the position to the beginning of the loop. Stop and reset
+    cancel scheduled audio events but preserve tempo, loop settings, and
+    recorded layers. Stopping during count-in cancels the count-in and
+    leaves the position at the loop start.
 -   Add a visual indication of the current position in the loop.
 -   Implement a metronome using scheduled audio events.
 -   Implement a count-in before a recording starts.
@@ -254,6 +260,7 @@ the audio clock.
     grid position, and optional velocity.
 -   Define a recording session independently of the eventual layer.
 -   Start recording at a loop boundary after the count-in.
+-   Cancel an active recording when the transport is stopped or reset.
 -   Capture pad hits during the configured recording interval.
 -   Quantize each hit to the selected subdivision.
 -   Handle hits close to the loop boundary correctly, including
@@ -290,7 +297,8 @@ easier to inspect quantization behavior and adjust the policy later.
 -   Repeat events at each loop boundary.
 -   Ensure the first and last events in a loop are handled correctly.
 -   Stop or reset playback without leaving scheduled events playing
-    unexpectedly.
+    unexpectedly; Stop preserves the loop position for resume, while
+    Reset returns to the loop start.
 -   Keep live pad playback available while the loop plays.
 -   Test dense patterns and rapid repeated hits.
 

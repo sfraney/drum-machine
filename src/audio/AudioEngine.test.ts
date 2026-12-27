@@ -10,11 +10,22 @@ type MockSource = {
   addEventListener: ReturnType<typeof vi.fn>;
 };
 
+type MockOscillator = {
+  frequency: { setValueAtTime: ReturnType<typeof vi.fn> };
+  connect: ReturnType<typeof vi.fn>;
+  disconnect: ReturnType<typeof vi.fn>;
+  start: ReturnType<typeof vi.fn>;
+  stop: ReturnType<typeof vi.fn>;
+  addEventListener: ReturnType<typeof vi.fn>;
+};
+
 class MockAudioContext {
   static instances: MockAudioContext[] = [];
   state: AudioContextState = "suspended";
+  currentTime = 0.25;
   destination = {} as AudioDestinationNode;
   sources: MockSource[] = [];
+  oscillators: MockOscillator[] = [];
   gains: { gain: { value: number }; connect: ReturnType<typeof vi.fn>; disconnect: ReturnType<typeof vi.fn> }[] = [];
   decodeAudioData = vi.fn().mockResolvedValue({} as AudioBuffer);
   resume = vi.fn(async () => { this.state = "running"; });
@@ -37,9 +48,30 @@ class MockAudioContext {
   }
 
   createGain(): GainNode {
-    const gain = { gain: { value: 1 }, connect: vi.fn(), disconnect: vi.fn() };
+    const gain = {
+      gain: {
+        value: 1,
+        setValueAtTime: vi.fn(),
+        exponentialRampToValueAtTime: vi.fn(),
+      },
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+    };
     this.gains.push(gain);
     return gain as unknown as GainNode;
+  }
+
+  createOscillator(): OscillatorNode {
+    const oscillator: MockOscillator = {
+      frequency: { setValueAtTime: vi.fn() },
+      connect: vi.fn(),
+      disconnect: vi.fn(),
+      start: vi.fn(),
+      stop: vi.fn(),
+      addEventListener: vi.fn(),
+    };
+    this.oscillators.push(oscillator);
+    return oscillator as unknown as OscillatorNode;
   }
 }
 
@@ -86,6 +118,21 @@ describe("AudioEngine", () => {
     expect(context.sources[0].start).toHaveBeenCalledOnce();
     expect(context.sources[1].start).toHaveBeenCalledOnce();
     expect(context.gains.map(({ gain }) => gain.value)).toEqual([1, 0]);
+    await engine.dispose();
+  });
+
+  it("schedules metronome clicks against audio time and cancels queued clicks", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(okResponse()));
+    vi.stubGlobal("AudioContext", MockAudioContext);
+    const engine = new AudioEngine();
+    await engine.initialize();
+
+    engine.scheduleClick(1, true);
+    const context = MockAudioContext.instances[0];
+    expect(context.oscillators[0].frequency.setValueAtTime).toHaveBeenCalledWith(1320, 1);
+    expect(context.oscillators[0].start).toHaveBeenCalledWith(1);
+    engine.cancelScheduledClicks(0.5);
+    expect(context.oscillators[0].stop).toHaveBeenLastCalledWith(0.25);
     await engine.dispose();
   });
 
