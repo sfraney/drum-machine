@@ -73,17 +73,17 @@ Keep the audio engine and musical state independent of React. Do not
 build a general-purpose framework. The initial architecture can be a
 small set of modules:
 
-  Module                Responsibility
-  --------------------- ------------------------------------------------------
-  Pad UI                Display pads and respond to touches
-  Sound engine          Load samples and trigger immediate playback
-  Transport             Tempo, loop length, position, count-in, start/stop
-  Recorder              Capture pad events and their timing
-  Quantizer             Snap events to the configured timing grid
-  Loop scheduler        Schedule recorded events for repeated playback
-  Layer manager         Store, select, mute, unmute, and delete performances
-  Editor                Display and modify recorded events
-  Project persistence   Save and reload project state
+  Module               | Responsibility
+  ---------------------|------------------------------------------------------
+  Pad UI               | Display pads and respond to touches
+  Sound engine         | Load samples and trigger immediate playback
+  Transport            | Tempo, loop length, position, count-in, start/stop
+  Recorder             | Capture pad events and their timing
+  Quantizer            | Snap events to the configured timing grid
+  Loop scheduler       | Schedule recorded events for repeated playback
+  Layer manager        | Store, select, mute, unmute, and delete performances
+  Editor               | Display and modify recorded events
+  Project persistence  | Save and reload project state
 
 Use the Web Audio clock for scheduling. Avoid relying on ordinary
 JavaScript timers to trigger musical events, since their timing is not
@@ -221,11 +221,8 @@ application.
 -   Add a visual indication of the current position in the loop.
 -   Implement a metronome using scheduled audio events.
 -   Implement a count-in before a recording starts.
--   Define what happens when tempo or loop length changes after a
-    project contains recordings. For the initial version, the simplest
-    safe rule may be to disallow changes while playing and clear or
-    explicitly reconfirm existing recordings when changing the loop
-    configuration.
+-   Disallow changes to tempo or loop length changes after a
+    project contains recordings.
 
 ### Exit criteria
 
