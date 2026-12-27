@@ -58,6 +58,14 @@ export default function App() {
         <p className="intro">Enable audio, then tap a pad to play the drum kit.</p>
       </header>
 
+      {transportState.phase === "count-in" && (
+        <div className="count-in-overlay" aria-hidden="true">
+          <span className="count-in-overlay__number" data-testid="count-in-countdown">
+            {transportState.config.numerator - transportState.pulse + 1}
+          </span>
+        </div>
+      )}
+
       <section className="instrument" aria-labelledby="kit-heading">
         <div className="instrument__heading">
           <div>

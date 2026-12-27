@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
@@ -25,6 +25,7 @@ vi.mock("./audio/AudioEngine", () => ({
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
 });
 
 beforeEach(() => {
@@ -112,12 +113,33 @@ describe("App audio setup and pads", () => {
     await user.click(screen.getByRole("button", { name: "Play with count-in" }));
 
     expect(screen.getByText("Count-in · pulse 1/4")).toBeInTheDocument();
+    expect(screen.getByTestId("count-in-countdown")).toHaveTextContent("4");
     expect(screen.getByRole("spinbutton", { name: "Tempo (BPM)" })).toBeDisabled();
     expect(screen.getByRole("button", { name: /^Stop$/ })).toBeEnabled();
     await user.click(screen.getByRole("button", { name: /^Stop$/ }));
     expect(screen.getByText("Paused · bar 1 · pulse 1")).toBeInTheDocument();
+    expect(screen.queryByTestId("count-in-countdown")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Resume" })).toBeEnabled();
     await user.click(screen.getByRole("button", { name: "Reset" }));
     expect(screen.getByText("Stopped · loop start")).toBeInTheDocument();
+  });
+
+  it("shows a beat countdown from the time-signature numerator and hides it at the loop boundary", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole("button", { name: "Enable audio" }));
+    await screen.findByText("Ready");
+    vi.useFakeTimers();
+    fireEvent.change(screen.getByRole("combobox", { name: "Time signature numerator" }), { target: { value: "6" } });
+    fireEvent.click(screen.getByRole("button", { name: "Play with count-in" }));
+
+    expect(screen.getByTestId("count-in-countdown")).toHaveTextContent("6");
+    engineMock.currentTime = 0.55;
+    act(() => vi.advanceTimersByTime(25));
+    expect(screen.getByTestId("count-in-countdown")).toHaveTextContent("5");
+
+    engineMock.currentTime = 3.05;
+    act(() => vi.advanceTimersByTime(25));
+    expect(screen.queryByTestId("count-in-countdown")).not.toBeInTheDocument();
   });
 });

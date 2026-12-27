@@ -79,6 +79,25 @@ h2 { margin-bottom: 0; font-size: 1.4rem; letter-spacing: -0.035em; }
 .audio-hint { margin: 0; color: var(--muted); font-size: 0.82rem; }
 .error-message { margin: 14px 0 0; color: #ff9d92; overflow-wrap: anywhere; font-size: 0.85rem; }
 
+.count-in-overlay {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.count-in-overlay__number {
+  color: #fff;
+  font-size: clamp(7rem, 36vw, 20rem);
+  font-weight: 850;
+  line-height: 0.8;
+  letter-spacing: -0.07em;
+  opacity: 0.78;
+  text-shadow: 0 12px 60px #0009;
+  user-select: none;
+}
+
 .transport {
   margin-top: 20px;
   padding: clamp(18px, 4vw, 28px);
