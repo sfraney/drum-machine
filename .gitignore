@@ -1,2 +1,11 @@
 #*
 *~
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Keep the project-owned Node mixin trackable despite the host's global .sbx ignore.
+!.sbx/
+.sbx/*
+!.sbx/node/
+!.sbx/node/**
