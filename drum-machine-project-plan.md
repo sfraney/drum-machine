@@ -124,6 +124,23 @@ The estimates are for one experienced developer working manually,
 excluding substantial device-specific debugging. They are planning
 estimates, not commitments.
 
+## Test-driven development
+
+Use the red-green-refactor cycle for new behavior in every phase: add a
+focused test that fails for the intended reason, implement the smallest
+change that makes it pass, then refactor while keeping the suite green.
+At each phase exit, automated tests for behavior added or changed in
+that phase must pass alongside the phase's existing acceptance checks.
+
+Use unit tests for deterministic rules and integration tests for module
+and UI boundaries. Mock browser APIs such as `AudioContext` and `fetch`
+in automated tests. Keep real browser and phone checks for behavior that
+depends on actual touch input, audio latency, or browser lifecycle.
+
+Phases 0 and 1 were implemented before this test setup. Add
+characterization and regression tests for their existing behavior, then
+use test-first development for future changes.
+
 ## Phase 0 --- Project skeleton and platform smoke test
 
 **Goal:** Establish the development environment and verify that the
@@ -147,6 +164,8 @@ chosen web stack can run on the intended devices.
 -   A user gesture reliably unlocks audio.
 -   A simple test sound plays on each target platform.
 -   The development setup is reproducible.
+-   Automated tests for setup behavior pass; any new setup behavior was
+    developed test-first.
 
 ### Risk to resolve
 
@@ -180,6 +199,8 @@ recording or looping.
 -   Playback feels responsive on target phones.
 -   The app remains usable when samples are still loading or audio
     initialization fails.
+-   Automated tests cover sample loading, pad playback wiring, and
+    initialization failure and retry behavior.
 
 ### Keep out of scope
 
@@ -215,6 +236,8 @@ application.
 -   Count-in ends exactly at the intended recording boundary.
 -   The visual position is informative, even if it is not
     sample-accurate.
+-   Automated tests cover transport timing calculations, state changes,
+    and scheduled-event behavior.
 
 ### Design note
 
@@ -250,6 +273,8 @@ the audio clock.
 -   Events are quantized consistently.
 -   Events at the end of the loop are handled correctly.
 -   A recording with no hits produces no layer.
+-   Automated tests cover event capture, quantization, loop-boundary
+    handling, and empty recordings.
 
 ### Design note
 
@@ -278,6 +303,8 @@ easier to inspect quantization behavior and adjust the policy later.
 -   Repetition does not drift relative to the metronome.
 -   Live pad hits can be played over the loop.
 -   Starting, stopping, and restarting playback behave predictably.
+-   Automated tests cover event scheduling, loop repetition, and
+    cancellation across start, stop, and reset.
 
 ### Risk to resolve
 
@@ -315,6 +342,8 @@ independent performances.
 -   Recording an empty interval does not create a layer.
 -   Playback continues while the user listens and plans the next
     overdub.
+-   Automated tests cover layer isolation, mute/delete behavior, and
+    synchronized playback during overdub.
 
 ### Interaction decision
 
@@ -346,6 +375,8 @@ necessary for ordinary use.
     layer.
 -   Editing one layer does not alter other layers.
 -   The pad-playing workflow remains the primary interaction.
+-   Automated tests cover event selection, edits, and their effect on
+    playback.
 
 ### Scope control
 
@@ -375,6 +406,8 @@ the recorded loop understandable and support a few useful corrections.
 -   Invalid or incompatible project data fails safely.
 -   A project can be moved between supported devices if file
     export/import is included.
+-   Automated tests cover valid round trips and rejection of invalid or
+    incompatible project data.
 
 ## Phase 8 --- Mobile hardening and usability
 
@@ -400,6 +433,8 @@ without developer supervision.
 -   The core workflow works reliably on the intended devices.
 -   Audio interruptions and recovery behavior are understandable and
     predictable.
+-   Automated tests for recoverable UI and state behavior pass; device
+    lifecycle and usability checks remain manual.
 
 ## Phase 9 --- Evaluate the Tech Tuesday project
 
