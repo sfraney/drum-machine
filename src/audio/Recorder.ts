@@ -8,11 +8,17 @@ export type RecordedEvent = {
   unquantizedPositionSeconds: number;
 };
 
-export type RecordingPhase = "idle" | "count-in" | "recording" | "complete" | "cancelled";
+export type RecordingPhase = "idle" | "count-in" | "recording" | "cancelled";
+
+export type CompletedRecordingPass = {
+  index: number;
+  events: RecordedEvent[];
+};
 
 export type RecordingSnapshot = {
   phase: RecordingPhase;
-  events: RecordedEvent[] | null;
+  completedPass: CompletedRecordingPass | null;
+  passNumber: number;
 };
 
 export class Recorder {
@@ -23,11 +29,19 @@ export class Recorder {
   private pulseSeconds = 0;
   private subdivisionsPerBeat: GridSubdivision = 4;
   private capturedEvents: RecordedEvent[] = [];
-  private completedEvents: RecordedEvent[] | null = null;
+  private completedPass: CompletedRecordingPass | null = null;
+  private passNumber = 1;
   private readonly listeners = new Set<(snapshot: RecordingSnapshot) => void>();
 
   getSnapshot(): RecordingSnapshot {
-    return { phase: this.phase, events: this.completedEvents?.map((event) => ({ ...event })) ?? null };
+    return {
+      phase: this.phase,
+      completedPass: this.completedPass ? {
+        index: this.completedPass.index,
+        events: this.completedPass.events.map((event) => ({ ...event })),
+      } : null,
+      passNumber: this.passNumber,
+    };
   }
 
   subscribe(listener: (snapshot: RecordingSnapshot) => void): () => void {
@@ -52,7 +66,8 @@ export class Recorder {
     this.subdivisionsPerBeat = options.subdivisionsPerBeat;
     this.endTime = options.loopStart + options.loopSeconds;
     this.capturedEvents = [];
-    this.completedEvents = null;
+    this.completedPass = null;
+    this.passNumber = 1;
     this.phase = options.currentTime < options.loopStart ? "count-in" : "recording";
     this.emit();
   }
@@ -72,11 +87,17 @@ export class Recorder {
 
   advance(audioTime: number): void {
     if (this.phase !== "count-in" && this.phase !== "recording") return;
-    if (audioTime >= this.endTime) {
-      this.completedEvents = this.capturedEvents.length > 0 ? this.capturedEvents.map((event) => ({ ...event })) : null;
-      this.phase = "complete";
+    while (audioTime >= this.endTime) {
+      this.completedPass = {
+        index: this.passNumber,
+        events: this.capturedEvents.map((event) => ({ ...event })),
+      };
+      this.startTime = this.endTime;
+      this.endTime += this.loopSeconds;
+      this.passNumber += 1;
+      this.capturedEvents = [];
+      this.phase = "recording";
       this.emit();
-      return;
     }
     const nextPhase = audioTime >= this.startTime ? "recording" : "count-in";
     if (nextPhase !== this.phase) {
@@ -89,7 +110,7 @@ export class Recorder {
     if (this.phase !== "count-in" && this.phase !== "recording") return;
     this.phase = "cancelled";
     this.capturedEvents = [];
-    this.completedEvents = null;
+    this.completedPass = null;
     this.emit();
   }
 

@@ -7,7 +7,7 @@ export class AudioEngine {
   private initialization: Promise<void> | null = null;
   private readonly loader = new SampleLoader();
   private readonly scheduledClicks = new Map<OscillatorNode, number>();
-  private readonly scheduledSamples = new Map<AudioBufferSourceNode, number>();
+  private readonly scheduledSamples = new Map<AudioBufferSourceNode, { time: number; groupId?: string }>();
 
   get currentTime(): number {
     return this.context?.currentTime ?? 0;
@@ -35,11 +35,11 @@ export class AudioEngine {
     this.startSampleAt(name, time, velocity, false);
   }
 
-  scheduleSampleAt(name: SampleName, time: number, velocity = 1): void {
-    this.startSampleAt(name, time, velocity, true);
+  scheduleSampleAt(name: SampleName, time: number, velocity = 1, groupId?: string): void {
+    this.startSampleAt(name, time, velocity, true, groupId);
   }
 
-  private startSampleAt(name: SampleName, time: number, velocity: number, scheduled: boolean): void {
+  private startSampleAt(name: SampleName, time: number, velocity: number, scheduled: boolean, groupId?: string): void {
     const context = this.context;
     const buffer = this.buffers?.[name];
     if (!context || context.state !== "running" || !buffer) {
@@ -58,7 +58,7 @@ export class AudioEngine {
       gain.disconnect();
     }, { once: true });
     const startTime = Math.max(context.currentTime, time);
-    if (scheduled) this.scheduledSamples.set(source, startTime);
+    if (scheduled) this.scheduledSamples.set(source, { time: startTime, groupId });
     source.start(startTime);
   }
 
@@ -99,11 +99,11 @@ export class AudioEngine {
     }
   }
 
-  cancelScheduledSamples(afterTime: number): void {
+  cancelScheduledSamples(afterTime: number, groupId?: string): void {
     const context = this.context;
     if (!context) return;
-    for (const [source, startTime] of this.scheduledSamples) {
-      if (startTime < afterTime) continue;
+    for (const [source, scheduled] of this.scheduledSamples) {
+      if (scheduled.time < afterTime || (groupId !== undefined && scheduled.groupId !== groupId)) continue;
       try {
         source.stop(context.currentTime);
       } catch {

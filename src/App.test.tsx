@@ -140,7 +140,7 @@ describe("App audio setup and pads", () => {
     await screen.findByText("Ready");
     vi.useFakeTimers();
     fireEvent.change(screen.getByRole("combobox", { name: "Time signature numerator" }), { target: { value: "6" } });
-    fireEvent.click(screen.getByRole("button", { name: "Record one loop" }));
+    fireEvent.click(screen.getByRole("button", { name: "Record" }));
 
     expect(screen.getByTestId("count-in-countdown")).toHaveTextContent("6");
     engineMock.currentTime = 0.55;
@@ -152,19 +152,19 @@ describe("App audio setup and pads", () => {
     expect(screen.queryByTestId("count-in-countdown")).not.toBeInTheDocument();
   });
 
-  it("records pad hits after count-in for one loop and keeps immediate pad playback", async () => {
+  it("records continuous loop passes after count-in and keeps immediate pad playback", async () => {
     engineMock.currentTime = 0;
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Enable audio" }));
     await screen.findByText("Ready");
     vi.useFakeTimers();
     fireEvent.change(screen.getByRole("combobox", { name: "Loop length in bars" }), { target: { value: "1" } });
-    fireEvent.click(screen.getByRole("button", { name: "Record one loop" }));
+    fireEvent.click(screen.getByRole("button", { name: "Record" }));
 
     expect(screen.getByText("Recording starts after count-in")).toBeInTheDocument();
     engineMock.currentTime = 2.1;
     act(() => vi.advanceTimersByTime(25));
-    expect(screen.getByText("Recording · play the pads")).toBeInTheDocument();
+    expect(screen.getByText("Recording · loop pass 1")).toBeInTheDocument();
 
     engineMock.currentTime = 2.3;
     fireEvent.pointerDown(screen.getByRole("button", { name: "Play Kick" }));
@@ -172,11 +172,18 @@ describe("App audio setup and pads", () => {
 
     engineMock.currentTime = 4.1;
     act(() => vi.advanceTimersByTime(25));
-    expect(screen.getByText("Recording complete · 1 hits captured")).toBeInTheDocument();
+    expect(screen.getByText("Recording · loop pass 2")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Layers" })).toBeInTheDocument();
+    expect(screen.getByText("Layer 1")).toBeInTheDocument();
     expect(screen.getByText(/Bar 1 · pulse 1/)).toBeInTheDocument();
     engineMock.currentTime = 4.25;
     act(() => vi.advanceTimersByTime(25));
-    expect(engineMock.scheduleSampleAt).toHaveBeenCalledWith("kick", 4.3);
+    expect(engineMock.scheduleSampleAt).toHaveBeenCalledWith("kick", 4.3, 1, "layer-1");
+    fireEvent.click(screen.getByRole("button", { name: "Mute Layer 1" }));
+    expect(screen.getByRole("button", { name: "Unmute Layer 1" })).toBeInTheDocument();
+    expect(engineMock.cancelScheduledSamples).toHaveBeenCalledWith(4.25, "layer-1");
+    fireEvent.click(screen.getByRole("button", { name: "Delete Layer 1" }));
+    expect(screen.queryByText("Layer 1")).not.toBeInTheDocument();
   });
 
   it("starts Play without a count-in and keeps the Play label when paused", async () => {
@@ -196,8 +203,23 @@ describe("App audio setup and pads", () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Enable audio" }));
     await screen.findByText("Ready");
-    fireEvent.click(screen.getByRole("button", { name: "Record one loop" }));
+    fireEvent.click(screen.getByRole("button", { name: "Record" }));
     fireEvent.click(screen.getByRole("button", { name: /^Stop$/ }));
     expect(screen.getByText("Recording cancelled")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Record" }));
+    expect(screen.getByText("Recording starts after count-in")).toBeInTheDocument();
+    expect(screen.getByTestId("count-in-countdown")).toBeInTheDocument();
+  });
+
+  it("cancels an in-progress pass on Reset and lets the user record again", async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Enable audio" }));
+    await screen.findByText("Ready");
+    fireEvent.click(screen.getByRole("button", { name: "Record" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    expect(screen.getByText("Recording cancelled")).toBeInTheDocument();
+    expect(screen.getByText("Stopped · loop start")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Record" }));
+    expect(screen.getByText("Recording starts after count-in")).toBeInTheDocument();
   });
 });

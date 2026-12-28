@@ -135,6 +135,27 @@ h2 { margin-bottom: 0; font-size: 1.4rem; letter-spacing: -0.035em; }
 .transport__recording-status { margin: 12px 0 0; color: #f6c77d; font-size: 0.82rem; font-weight: 650; }
 .transport__actions > button:focus-visible, .transport__field input:focus-visible, .transport__field select:focus-visible, .transport__metronome input:focus-visible { outline: 3px solid #f6a44d; outline-offset: 2px; }
 
+.layers {
+  margin-top: 20px;
+  padding: clamp(18px, 4vw, 28px);
+  border: 1px solid #ffffff16;
+  border-radius: 20px;
+  background: #1b1c20dc;
+}
+.layers__heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.layers__heading .eyebrow { margin-bottom: 5px; }
+.layers__count { display: grid; min-width: 32px; height: 32px; place-items: center; border-radius: 999px; color: #f6c77d; background: #f6a44d1c; font-size: 0.8rem; font-weight: 750; }
+.layers__empty { margin: 0; color: var(--muted); font-size: 0.86rem; }
+.layers__list { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.layer-row { display: flex; align-items: center; gap: 8px; padding: 8px; border: 1px solid #ffffff12; border-radius: 12px; background: #121316; }
+.layer-row--selected { border-color: #f6a44d88; box-shadow: inset 3px 0 var(--accent); }
+.layer-row button { min-height: 40px; padding: 0 12px; border: 1px solid #ffffff20; border-radius: 8px; color: #f4f1ec; background: #222328; cursor: pointer; }
+.layer-row button:disabled { opacity: 0.5; cursor: default; }
+.layer-row .layer-row__select { display: flex; flex: 1; min-width: 0; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; padding: 7px 10px; border-color: transparent; background: transparent; text-align: left; }
+.layer-row__name { font-weight: 750; }
+.layer-row__state { color: var(--muted); font-size: 0.72rem; }
+.layer-row button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
 @media (max-width: 650px) {
   .pad-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .drum-pad { min-height: 105px; padding: 14px; }
@@ -142,6 +163,9 @@ h2 { margin-bottom: 0; font-size: 1.4rem; letter-spacing: -0.035em; }
   .transport__settings { grid-template-columns: 1fr 1fr; }
   .transport__field:first-child { grid-column: 1 / -1; }
   .transport__metronome { margin-left: 0; }
+  .layer-row { flex-wrap: wrap; }
+  .layer-row .layer-row__select { flex-basis: 100%; }
+  .layer-row > button:not(.layer-row__select) { flex: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {

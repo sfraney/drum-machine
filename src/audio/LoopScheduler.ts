@@ -1,17 +1,17 @@
-import type { RecordedEvent } from "./Recorder";
 import type { SampleName } from "./samples";
+import type { PerformanceLayer } from "./LayerManager";
 import type { Transport, TransportSnapshot } from "./Transport";
 
 export type LoopSchedulerAudio = {
   readonly currentTime: number;
-  scheduleSampleAt: (name: SampleName, time: number) => void;
-  cancelScheduledSamples: (afterTime: number) => void;
+  scheduleSampleAt: (name: SampleName, time: number, layerId: string) => void;
+  cancelScheduledSamples: (afterTime: number, layerId?: string) => void;
 };
 
 const scheduleAheadSeconds = 0.12;
 
 export class LoopScheduler {
-  private events: RecordedEvent[] = [];
+  private layers: PerformanceLayer[] = [];
   private readonly scheduledOccurrences = new Map<string, number>();
 
   constructor(
@@ -19,14 +19,23 @@ export class LoopScheduler {
     private readonly audio: LoopSchedulerAudio,
   ) {}
 
-  setEvents(events: RecordedEvent[] | null): void {
-    this.audio.cancelScheduledSamples(this.audio.currentTime);
-    this.scheduledOccurrences.clear();
-    this.events = events?.map((event) => ({ ...event })) ?? [];
+  setLayers(layers: PerformanceLayer[]): void {
+    const nextLayers = layers.map((layer) => ({ ...layer, events: layer.events.map((event) => ({ ...event })) }));
+    const nextById = new Map(nextLayers.map((layer) => [layer.id, layer]));
+    for (const current of this.layers) {
+      const next = nextById.get(current.id);
+      if (!next || (!current.muted && next.muted)) {
+        this.audio.cancelScheduledSamples(this.audio.currentTime, current.id);
+        for (const key of this.scheduledOccurrences.keys()) {
+          if (key.startsWith(`${current.id}:`)) this.scheduledOccurrences.delete(key);
+        }
+      }
+    }
+    this.layers = nextLayers;
   }
 
   update(snapshot: TransportSnapshot): void {
-    if ((snapshot.phase !== "count-in" && snapshot.phase !== "playing") || this.events.length === 0) {
+    if ((snapshot.phase !== "count-in" && snapshot.phase !== "playing") || !this.layers.some((layer) => !layer.muted && layer.events.length > 0)) {
       this.audio.cancelScheduledSamples(this.audio.currentTime);
       this.scheduledOccurrences.clear();
       return;
@@ -42,18 +51,20 @@ export class LoopScheduler {
       if (time < now - timing.loopSeconds) this.scheduledOccurrences.delete(key);
     }
 
-    this.events.forEach((event, eventIndex) => {
-      const firstScheduledCycle = Math.ceil((now - loopOrigin - event.positionSeconds) / timing.loopSeconds);
-      const firstCycle = snapshot.phase === "count-in" ? Math.max(0, firstScheduledCycle) : firstScheduledCycle;
-      for (let cycle = firstCycle; ; cycle += 1) {
-        const time = loopOrigin + cycle * timing.loopSeconds + event.positionSeconds;
-        if (time > horizon) break;
-        if (time < now) continue;
-        const key = `${eventIndex}:${cycle}`;
-        if (this.scheduledOccurrences.has(key)) continue;
-        this.scheduledOccurrences.set(key, time);
-        this.audio.scheduleSampleAt(event.pad, time);
-      }
+    this.layers.filter((layer) => !layer.muted).forEach((layer) => {
+      layer.events.forEach((event, eventIndex) => {
+        const firstScheduledCycle = Math.ceil((now - loopOrigin - event.positionSeconds) / timing.loopSeconds);
+        const firstCycle = snapshot.phase === "count-in" ? Math.max(0, firstScheduledCycle) : firstScheduledCycle - 1;
+        for (let cycle = firstCycle; ; cycle += 1) {
+          const time = loopOrigin + cycle * timing.loopSeconds + event.positionSeconds;
+          if (time > horizon) break;
+          if (time < now - scheduleAheadSeconds) continue;
+          const key = `${layer.id}:${eventIndex}:${cycle}`;
+          if (this.scheduledOccurrences.has(key)) continue;
+          this.scheduledOccurrences.set(key, time);
+          this.audio.scheduleSampleAt(event.pad, time, layer.id);
+        }
+      });
     });
   }
 }

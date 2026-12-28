@@ -2,10 +2,12 @@ import { useEffect, useState } from "react";
 import { AudioEngine } from "./audio/AudioEngine";
 import { LoopScheduler } from "./audio/LoopScheduler";
 import { Recorder, type RecordingSnapshot } from "./audio/Recorder";
+import { LayerManager } from "./audio/LayerManager";
 import { Transport, getDurations, type TransportSnapshot } from "./audio/Transport";
 import type { GridSubdivision } from "./audio/Quantizer";
 import type { SampleName } from "./audio/samples";
 import { DrumPadGrid } from "./components/DrumPadGrid";
+import { LayerList } from "./components/LayerList";
 
 type AudioStatus = "idle" | "loading" | "ready" | "error";
 
@@ -17,9 +19,15 @@ export default function App() {
   const [engine] = useState(() => new AudioEngine());
   const [transport] = useState(() => new Transport(engine));
   const [recorder] = useState(() => new Recorder());
-  const [loopScheduler] = useState(() => new LoopScheduler(transport, engine));
+  const [layers] = useState(() => new LayerManager());
+  const [loopScheduler] = useState(() => new LoopScheduler(transport, {
+    get currentTime() { return engine.currentTime; },
+    scheduleSampleAt: (name, time, layerId) => engine.scheduleSampleAt(name, time, 1, layerId),
+    cancelScheduledSamples: (afterTime, layerId) => engine.cancelScheduledSamples(afterTime, layerId),
+  }));
   const [transportState, setTransportState] = useState<TransportSnapshot>(() => transport.getSnapshot());
   const [recordingState, setRecordingState] = useState<RecordingSnapshot>(() => recorder.getSnapshot());
+  const [layerState, setLayerState] = useState(() => layers.getSnapshot());
   const [subdivisionsPerBeat, setSubdivisionsPerBeat] = useState<GridSubdivision>(4);
   const [tempoDraft, setTempoDraft] = useState(() => String(transport.getSnapshot().config.tempo));
   const [status, setStatus] = useState<AudioStatus>("idle");
@@ -28,7 +36,18 @@ export default function App() {
   useEffect(() => {
     const unsubscribeRecording = recorder.subscribe((snapshot) => {
       setRecordingState(snapshot);
-      if (snapshot.phase === "complete") loopScheduler.setEvents(snapshot.events);
+    });
+    const unsubscribeLayers = layers.subscribe((snapshot) => {
+      setLayerState(snapshot);
+      loopScheduler.setLayers(snapshot.layers);
+    });
+    let lastCompletedPass = 0;
+    const unsubscribeRecorderLayers = recorder.subscribe((snapshot) => {
+      const completedPass = snapshot.completedPass;
+      if (completedPass && completedPass.index !== lastCompletedPass) {
+        lastCompletedPass = completedPass.index;
+        layers.add(completedPass.events);
+      } else if (!completedPass) lastCompletedPass = 0;
     });
     const unsubscribeTransport = transport.subscribe((snapshot) => {
       setTransportState(snapshot);
@@ -37,11 +56,13 @@ export default function App() {
     });
     return () => {
       unsubscribeRecording();
+      unsubscribeLayers();
+      unsubscribeRecorderLayers();
       unsubscribeTransport();
       transport.dispose();
       engine.dispose();
     };
-  }, [engine, loopScheduler, recorder, transport]);
+  }, [engine, layers, loopScheduler, recorder, transport]);
 
   const enableAudio = async () => {
     setStatus("loading");
@@ -60,20 +81,20 @@ export default function App() {
     engine.playSampleAt(name, hitTime);
     recorder.recordHit(name, hitTime);
   };
-  const canEditTransport = status === "ready" && transportState.phase === "stopped";
+  const canEditTransport = status === "ready" && transportState.phase === "stopped" && layerState.layers.length === 0;
   const commitTempo = () => {
     const tempo = Number(tempoDraft);
     if (Number.isInteger(tempo) && tempo >= 40 && tempo <= 240) {
-      transport.setConfig({ tempo });
+      transport.setConfig({ tempo }, layerState.layers.length > 0);
     } else {
       setTempoDraft(String(transportState.config.tempo));
     }
   };
   const startRecording = () => {
-    if (status !== "ready" || transportState.phase !== "stopped") return;
+    if (status !== "ready" || (transportState.phase !== "stopped" && transportState.phase !== "paused")) return;
+    if (transportState.phase === "paused") transport.reset();
     const timing = transport.startWithCountIn();
     if (!timing) return;
-    loopScheduler.setEvents(null);
     const durations = getDurations(transportState.config);
     recorder.start({
       loopStart: timing.loopStart,
@@ -171,7 +192,7 @@ export default function App() {
                 aria-label="Time signature numerator"
                 value={transportState.config.numerator}
                 disabled={!canEditTransport}
-                onChange={(event) => transport.setConfig({ numerator: Number(event.currentTarget.value) })}
+                onChange={(event) => transport.setConfig({ numerator: Number(event.currentTarget.value) }, layerState.layers.length > 0)}
               >
                 {Array.from({ length: 12 }, (_, index) => index + 1).map((numerator) => (
                   <option key={numerator} value={numerator}>{numerator}</option>
@@ -182,7 +203,7 @@ export default function App() {
                 aria-label="Time signature denominator"
                 value={transportState.config.denominator}
                 disabled={!canEditTransport}
-                onChange={(event) => transport.setConfig({ denominator: Number(event.currentTarget.value) as 2 | 4 | 8 | 16 })}
+                onChange={(event) => transport.setConfig({ denominator: Number(event.currentTarget.value) as 2 | 4 | 8 | 16 }, layerState.layers.length > 0)}
               >
                 {[2, 4, 8, 16].map((denominator) => (
                   <option key={denominator} value={denominator}>{denominator}</option>
@@ -196,7 +217,7 @@ export default function App() {
               aria-label="Loop length in bars"
               value={transportState.config.loopBars}
               disabled={!canEditTransport}
-              onChange={(event) => transport.setConfig({ loopBars: Number(event.currentTarget.value) })}
+              onChange={(event) => transport.setConfig({ loopBars: Number(event.currentTarget.value) }, layerState.layers.length > 0)}
             >
               {[1, 2, 3, 4].map((bars) => <option key={bars} value={bars}>{bars} {bars === 1 ? "bar" : "bars"}</option>)}
             </select>
@@ -219,8 +240,8 @@ export default function App() {
           <button className="transport__play" type="button" onClick={() => transport.start()} disabled={status !== "ready" || transportState.phase === "playing" || transportState.phase === "count-in"}>
             Play
           </button>
-          <button type="button" onClick={startRecording} disabled={status !== "ready" || transportState.phase !== "stopped" || recordingState.phase === "count-in" || recordingState.phase === "recording"}>
-            Record one loop
+          <button type="button" onClick={startRecording} disabled={status !== "ready" || (transportState.phase !== "stopped" && transportState.phase !== "paused") || recordingState.phase === "count-in" || recordingState.phase === "recording"}>
+            Record
           </button>
           <button type="button" onClick={stopTransport} disabled={transportState.phase === "stopped"}>
             Stop
@@ -240,12 +261,18 @@ export default function App() {
         </div>
         <p className="transport__recording-status" role="status" aria-live="polite">
           {recordingState.phase === "count-in" ? "Recording starts after count-in" :
-            recordingState.phase === "recording" ? "Recording · play the pads" :
-              recordingState.phase === "complete" ? recordingState.events ? `Recording complete · ${recordingState.events.length} hits captured` : "Recording complete · no hits captured" :
-                recordingState.phase === "cancelled" ? "Recording cancelled" : "Ready to record one loop"}
+            recordingState.phase === "recording" ? `Recording · loop pass ${recordingState.passNumber}` :
+                recordingState.phase === "cancelled" ? "Recording cancelled" : "Ready to record"}
         </p>
         <p className="transport__hint">BPM counts the time-signature denominator pulse. Record count-in always clicks.</p>
       </section>
+
+      <LayerList
+        snapshot={layerState}
+        onSelect={(id) => layers.select(id)}
+        onToggleMuted={(id) => layers.toggleMuted(id)}
+        onDelete={(id) => layers.delete(id)}
+      />
     </main>
   );
 }
