@@ -71,7 +71,7 @@ export default function App() {
   };
   const startRecording = () => {
     if (status !== "ready" || transportState.phase !== "stopped") return;
-    const timing = transport.start();
+    const timing = transport.startWithCountIn();
     if (!timing) return;
     loopScheduler.setEvents(null);
     const durations = getDurations(transportState.config);
@@ -217,7 +217,7 @@ export default function App() {
 
         <div className="transport__actions">
           <button className="transport__play" type="button" onClick={() => transport.start()} disabled={status !== "ready" || transportState.phase === "playing" || transportState.phase === "count-in"}>
-            {transportState.phase === "paused" ? "Resume" : "Play with count-in"}
+            Play
           </button>
           <button type="button" onClick={startRecording} disabled={status !== "ready" || transportState.phase !== "stopped" || recordingState.phase === "count-in" || recordingState.phase === "recording"}>
             Record one loop
@@ -244,7 +244,7 @@ export default function App() {
               recordingState.phase === "complete" ? recordingState.events ? `Recording complete · ${recordingState.events.length} hits captured` : "Recording complete · no hits captured" :
                 recordingState.phase === "cancelled" ? "Recording cancelled" : "Ready to record one loop"}
         </p>
-        <p className="transport__hint">BPM counts the time-signature denominator pulse. Count-in always clicks.</p>
+        <p className="transport__hint">BPM counts the time-signature denominator pulse. Record count-in always clicks.</p>
       </section>
     </main>
   );

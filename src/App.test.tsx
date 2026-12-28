@@ -119,16 +119,16 @@ describe("App audio setup and pads", () => {
     const user = userEvent.setup();
     render(<App />);
     await user.click(screen.getByRole("button", { name: "Enable audio" }));
-    await user.click(screen.getByRole("button", { name: "Play with count-in" }));
+    await user.click(screen.getByRole("button", { name: "Play" }));
 
-    expect(screen.getByText("Count-in · pulse 1/4")).toBeInTheDocument();
-    expect(screen.getByTestId("count-in-countdown")).toHaveTextContent("4");
+    expect(screen.getByText("Bar 1 · pulse 1")).toBeInTheDocument();
+    expect(screen.queryByTestId("count-in-countdown")).not.toBeInTheDocument();
     expect(screen.getByRole("spinbutton", { name: "Tempo (BPM)" })).toBeDisabled();
     expect(screen.getByRole("button", { name: /^Stop$/ })).toBeEnabled();
     await user.click(screen.getByRole("button", { name: /^Stop$/ }));
     expect(screen.getByText("Paused · bar 1 · pulse 1")).toBeInTheDocument();
     expect(screen.queryByTestId("count-in-countdown")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Resume" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Play" })).toBeEnabled();
     await user.click(screen.getByRole("button", { name: "Reset" }));
     expect(screen.getByText("Stopped · loop start")).toBeInTheDocument();
   });
@@ -140,7 +140,7 @@ describe("App audio setup and pads", () => {
     await screen.findByText("Ready");
     vi.useFakeTimers();
     fireEvent.change(screen.getByRole("combobox", { name: "Time signature numerator" }), { target: { value: "6" } });
-    fireEvent.click(screen.getByRole("button", { name: "Play with count-in" }));
+    fireEvent.click(screen.getByRole("button", { name: "Record one loop" }));
 
     expect(screen.getByTestId("count-in-countdown")).toHaveTextContent("6");
     engineMock.currentTime = 0.55;
@@ -177,6 +177,19 @@ describe("App audio setup and pads", () => {
     engineMock.currentTime = 4.25;
     act(() => vi.advanceTimersByTime(25));
     expect(engineMock.scheduleSampleAt).toHaveBeenCalledWith("kick", 4.3);
+  });
+
+  it("starts Play without a count-in and keeps the Play label when paused", async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Enable audio" }));
+    await screen.findByText("Ready");
+
+    fireEvent.click(screen.getByRole("button", { name: "Play" }));
+    expect(screen.getByText("Bar 1 · pulse 1")).toBeInTheDocument();
+    expect(screen.queryByTestId("count-in-countdown")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Stop$/ }));
+    expect(screen.getByRole("button", { name: "Play" })).toBeEnabled();
   });
 
   it("cancels an in-progress recording when Stop is pressed", async () => {

@@ -156,11 +156,16 @@ export class Transport {
     this.emit();
   }
 
-  start(): TransportStartTiming | null {
+  start(): void {
     if (this.phase === "paused") {
       this.beginPlayback(this.savedLoopPosition);
-      return null;
+      return;
     }
+    if (this.phase !== "stopped") return;
+    this.beginPlayback(0);
+  }
+
+  startWithCountIn(): TransportStartTiming | null {
     if (this.phase !== "stopped") return null;
     this.countInStart = this.audio.currentTime + startLeadSeconds;
     this.loopStart = this.countInStart + getDurations(this.config).barSeconds;

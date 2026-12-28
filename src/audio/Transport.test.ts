@@ -47,12 +47,28 @@ describe("transport timing", () => {
     transport.dispose();
   });
 
-  it("runs a one-bar count-in before the loop and schedules clicks on the audio clock", () => {
+  it("starts playback at bar one without a count-in", () => {
     vi.useFakeTimers();
     const clock = audioClock();
     const transport = new Transport(clock.audio);
 
     transport.start();
+    expect(transport.getSnapshot()).toMatchObject({ phase: "playing", bar: 1, pulse: 1 });
+    expect(clock.scheduled).toEqual([]);
+
+    clock.advanceTo(0.05);
+    vi.advanceTimersByTime(25);
+    expect(transport.getSnapshot()).toMatchObject({ phase: "playing", bar: 1, pulse: 1 });
+    transport.dispose();
+  });
+
+  it("runs a one-bar count-in before recording and schedules clicks on the audio clock", () => {
+    vi.useFakeTimers();
+    const clock = audioClock();
+    const transport = new Transport(clock.audio);
+
+    const timing = transport.startWithCountIn();
+    expect(timing?.loopStart).toBe(2.05);
     expect(transport.getSnapshot().phase).toBe("count-in");
     expect(clock.scheduled.map(({ time }) => time)).toEqual([0.05]);
 
@@ -73,7 +89,7 @@ describe("transport timing", () => {
     vi.advanceTimersByTime(25);
     expect(transport.getSnapshot()).toMatchObject({ phase: "playing", bar: 1, pulse: 1 });
     expect(clock.scheduled.map(({ time }) => time)).toContain(4.05);
-    expect(clock.scheduled[4].accent).toBe(true);
+    expect(clock.scheduled.find(({ time }) => time === 4.05)?.accent).toBe(true);
     transport.dispose();
   });
 
@@ -98,7 +114,7 @@ describe("transport timing", () => {
     const transport = new Transport(clock.audio, { tempo: 120, numerator: 4, denominator: 4, loopBars: 2 }, true);
     transport.start();
 
-    clock.advanceTo(5.8);
+    clock.advanceTo(7.8);
     vi.advanceTimersByTime(25);
     transport.stop();
     expect(transport.getSnapshot()).toMatchObject({
@@ -124,7 +140,7 @@ describe("transport timing", () => {
     vi.useFakeTimers();
     const clock = audioClock();
     const transport = new Transport(clock.audio);
-    transport.start();
+    transport.startWithCountIn();
     transport.setMetronomeEnabled(true);
     transport.setMetronomeEnabled(false);
     expect(clock.cancelledFrom.at(-1)).toBe(2.05);
