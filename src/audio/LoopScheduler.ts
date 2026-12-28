@@ -26,7 +26,7 @@ export class LoopScheduler {
   }
 
   update(snapshot: TransportSnapshot): void {
-    if (snapshot.phase !== "playing" || this.events.length === 0) {
+    if ((snapshot.phase !== "count-in" && snapshot.phase !== "playing") || this.events.length === 0) {
       this.audio.cancelScheduledSamples(this.audio.currentTime);
       this.scheduledOccurrences.clear();
       return;
@@ -43,7 +43,8 @@ export class LoopScheduler {
     }
 
     this.events.forEach((event, eventIndex) => {
-      const firstCycle = Math.ceil((now - loopOrigin - event.positionSeconds) / timing.loopSeconds);
+      const firstScheduledCycle = Math.ceil((now - loopOrigin - event.positionSeconds) / timing.loopSeconds);
+      const firstCycle = snapshot.phase === "count-in" ? Math.max(0, firstScheduledCycle) : firstScheduledCycle;
       for (let cycle = firstCycle; ; cycle += 1) {
         const time = loopOrigin + cycle * timing.loopSeconds + event.positionSeconds;
         if (time > horizon) break;

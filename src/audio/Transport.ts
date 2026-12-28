@@ -119,7 +119,8 @@ export class Transport {
   }
 
   getPlaybackTiming(): TransportPlaybackTiming | null {
-    if (this.getCurrentPhase() !== "playing" || this.loopStart === null) return null;
+    const phase = this.getCurrentPhase();
+    if ((phase !== "count-in" && phase !== "playing") || this.loopStart === null) return null;
     return {
       loopStart: this.loopStart,
       positionAtStart: this.playbackPositionAtStart,
