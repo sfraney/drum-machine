@@ -25,3 +25,8 @@ This repository is a prototype for a mobile-friendly, live drum performance and 
 - Preserve the existing sample assets. Do not fetch or replace recordings without a clear request.
 - Prefer small, focused changes that keep the prototype runnable and easy to inspect.
 - No test or build commands are defined yet. Check the repository's current scripts before proposing or running validation.
+
+## User Input
+- Always use the `request_user_input` tool when asking clarifying questions before writing a plan.
+- Never pass `autoResolutionMs` to `request_user_input` unless explicitly requested.
+- Wait indefinitely for an explicit answer. Treat silence as a hard stop, never as approval to select a default or continue planning.
