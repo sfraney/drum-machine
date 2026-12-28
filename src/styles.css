@@ -31,6 +31,32 @@ button { font: inherit; }
 h1, h2, p { margin-top: 0; }
 h1 { margin-bottom: 10px; font-size: clamp(2.5rem, 8vw, 4.5rem); letter-spacing: -0.065em; line-height: 0.98; }
 .intro { margin-bottom: 0; color: var(--muted); font-size: 1rem; }
+.app-tabs {
+  display: flex;
+  gap: 5px;
+  margin: 28px 0 14px;
+  padding: 5px;
+  border: 1px solid #ffffff16;
+  border-radius: 13px;
+  background: #151619;
+}
+.app-tabs__tab {
+  min-height: 44px;
+  flex: 1;
+  border: 0;
+  border-radius: 9px;
+  color: var(--muted);
+  background: transparent;
+  font-weight: 750;
+  cursor: pointer;
+}
+.app-tabs__tab[aria-selected="true"] {
+  color: #21180f;
+  background: var(--accent);
+}
+.app-tabs__tab:focus-visible { outline: 3px solid #f6a44d; outline-offset: 2px; }
+.app-tab-panel[hidden] { display: none; }
+.app-tab-panel:focus { outline: none; }
 .project-tools { margin-top: 18px; }
 .project-tools__actions, .project-dialog__actions { display: flex; flex-wrap: wrap; gap: 9px; }
 .project-tools__actions button, .project-tools__error button, .project-dialog__actions button {

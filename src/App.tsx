@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { AudioEngine } from "./audio/AudioEngine";
 import { LoopScheduler } from "./audio/LoopScheduler";
 import { Recorder, type RecordingSnapshot } from "./audio/Recorder";
@@ -29,6 +29,7 @@ function describeError(error: unknown): string {
 }
 
 type AppProps = { projectStorage?: ProjectStorage };
+type AppTab = "perform" | "layers";
 
 export default function App({ projectStorage }: AppProps = {}) {
   const [storage] = useState(() => projectStorage ?? new IndexedDbProjectStorage());
@@ -44,6 +45,7 @@ export default function App({ projectStorage }: AppProps = {}) {
   const [transportState, setTransportState] = useState<TransportSnapshot>(() => transport.getSnapshot());
   const [recordingState, setRecordingState] = useState<RecordingSnapshot>(() => recorder.getSnapshot());
   const [layerState, setLayerState] = useState(() => layers.getSnapshot());
+  const [activeTab, setActiveTab] = useState<AppTab>("perform");
   const [subdivisionsPerBeat, setSubdivisionsPerBeat] = useState<GridSubdivision>(4);
   const [tempoDraft, setTempoDraft] = useState(() => String(transport.getSnapshot().config.tempo));
   const [status, setStatus] = useState<AudioStatus>("idle");
@@ -57,6 +59,7 @@ export default function App({ projectStorage }: AppProps = {}) {
   const [importError, setImportError] = useState("");
   const [exportedCurrentProject, setExportedCurrentProject] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+  const tabButtons = useRef<Array<HTMLButtonElement | null>>([]);
   const saveSequence = useRef(0);
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
 
@@ -289,6 +292,27 @@ export default function App({ projectStorage }: AppProps = {}) {
   const unavailableNames = importDraft ? getUnavailableSampleNames(importDraft) : [];
   const selectedEveryReplacement = unavailableNames.every((name) => replacements[name]);
 
+  const activateTab = (tab: AppTab, focus = false) => {
+    setActiveTab(tab);
+    if (focus) {
+      const index = tab === "perform" ? 0 : 1;
+      tabButtons.current[index]?.focus();
+    }
+  };
+
+  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const currentIndex = activeTab === "perform" ? 0 : 1;
+    let nextIndex: number | null = null;
+    if (event.key === "ArrowRight") nextIndex = (currentIndex + 1) % 2;
+    if (event.key === "ArrowLeft") nextIndex = (currentIndex + 1) % 2;
+    if (event.key === "Home") nextIndex = 0;
+    if (event.key === "End") nextIndex = 1;
+    if (nextIndex === null) return;
+
+    event.preventDefault();
+    activateTab(nextIndex === 0 ? "perform" : "layers", true);
+  };
+
   return (
     <main className="app-shell">
       <header className="app-header">
@@ -378,6 +402,38 @@ export default function App({ projectStorage }: AppProps = {}) {
         </div>
       )}
 
+      <div className="app-tabs" role="tablist" aria-label="Drum machine views">
+        <button
+          ref={(element) => { tabButtons.current[0] = element; }}
+          id="perform-tab"
+          className="app-tabs__tab"
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "perform"}
+          aria-controls="perform-panel"
+          tabIndex={activeTab === "perform" ? 0 : -1}
+          onClick={() => activateTab("perform")}
+          onKeyDown={handleTabKeyDown}
+        >
+          Perform
+        </button>
+        <button
+          ref={(element) => { tabButtons.current[1] = element; }}
+          id="layers-tab"
+          className="app-tabs__tab"
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "layers"}
+          aria-controls="layers-panel"
+          tabIndex={activeTab === "layers" ? 0 : -1}
+          onClick={() => activateTab("layers")}
+          onKeyDown={handleTabKeyDown}
+        >
+          Layers
+        </button>
+      </div>
+
+      <div id="perform-panel" className="app-tab-panel" role="tabpanel" aria-labelledby="perform-tab" hidden={activeTab !== "perform"}>
       <section className="instrument" aria-labelledby="kit-heading">
         <div className="instrument__heading">
           <div>
@@ -515,7 +571,9 @@ export default function App({ projectStorage }: AppProps = {}) {
         </p>
         <p className="transport__hint">BPM counts the time-signature denominator pulse. Record count-in always clicks.</p>
       </section>
+      </div>
 
+      <div id="layers-panel" className="app-tab-panel" role="tabpanel" aria-labelledby="layers-tab" hidden={activeTab !== "layers"}>
       <LayerList
         snapshot={layerState}
         onSelect={(id) => layers.select(id)}
@@ -545,6 +603,7 @@ export default function App({ projectStorage }: AppProps = {}) {
           if (layerState.selectedId) layers.recharacterizeEvent(layerState.selectedId, step, oldPad, newPad);
         }}
       />
+      </div>
     </main>
   );
 }
