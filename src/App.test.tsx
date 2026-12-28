@@ -6,6 +6,9 @@ import App from "./App";
 const engineMock = vi.hoisted(() => ({
   initialize: vi.fn<() => Promise<void>>(),
   playSample: vi.fn(),
+  playSampleAt: vi.fn(),
+  scheduleSampleAt: vi.fn(),
+  cancelScheduledSamples: vi.fn(),
   scheduleClick: vi.fn(),
   cancelScheduledClicks: vi.fn(),
   currentTime: 0,
@@ -16,6 +19,9 @@ vi.mock("./audio/AudioEngine", () => ({
   AudioEngine: class {
     initialize = engineMock.initialize;
     playSample = engineMock.playSample;
+    playSampleAt = engineMock.playSampleAt;
+    scheduleSampleAt = engineMock.scheduleSampleAt;
+    cancelScheduledSamples = engineMock.cancelScheduledSamples;
     scheduleClick = engineMock.scheduleClick;
     cancelScheduledClicks = engineMock.cancelScheduledClicks;
     get currentTime() { return engineMock.currentTime; }
@@ -31,6 +37,9 @@ afterEach(() => {
 beforeEach(() => {
   engineMock.initialize.mockReset().mockResolvedValue();
   engineMock.playSample.mockReset();
+  engineMock.playSampleAt.mockReset();
+  engineMock.scheduleSampleAt.mockReset();
+  engineMock.cancelScheduledSamples.mockReset();
   engineMock.scheduleClick.mockReset();
   engineMock.cancelScheduledClicks.mockReset();
   engineMock.dispose.mockReset();
@@ -78,7 +87,7 @@ describe("App audio setup and pads", () => {
     await user.click(screen.getByRole("button", { name: "Enable audio" }));
     await user.click(await screen.findByRole("button", { name: "Play Kick" }));
 
-    expect(engineMock.playSample).toHaveBeenCalledWith("kick");
+    expect(engineMock.playSampleAt).toHaveBeenCalledWith("kick", 0);
   });
 
   it("configures time signature and loop length", async () => {
@@ -141,5 +150,41 @@ describe("App audio setup and pads", () => {
     engineMock.currentTime = 3.05;
     act(() => vi.advanceTimersByTime(25));
     expect(screen.queryByTestId("count-in-countdown")).not.toBeInTheDocument();
+  });
+
+  it("records pad hits after count-in for one loop and keeps immediate pad playback", async () => {
+    engineMock.currentTime = 0;
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Enable audio" }));
+    await screen.findByText("Ready");
+    vi.useFakeTimers();
+    fireEvent.change(screen.getByRole("combobox", { name: "Loop length in bars" }), { target: { value: "1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Record one loop" }));
+
+    expect(screen.getByText("Recording starts after count-in")).toBeInTheDocument();
+    engineMock.currentTime = 2.1;
+    act(() => vi.advanceTimersByTime(25));
+    expect(screen.getByText("Recording · play the pads")).toBeInTheDocument();
+
+    engineMock.currentTime = 2.3;
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Play Kick" }));
+    expect(engineMock.playSampleAt).toHaveBeenCalledWith("kick", 2.3);
+
+    engineMock.currentTime = 4.1;
+    act(() => vi.advanceTimersByTime(25));
+    expect(screen.getByText("Recording complete · 1 hits captured")).toBeInTheDocument();
+    expect(screen.getByText(/Bar 1 · pulse 1/)).toBeInTheDocument();
+    engineMock.currentTime = 4.25;
+    act(() => vi.advanceTimersByTime(25));
+    expect(engineMock.scheduleSampleAt).toHaveBeenCalledWith("kick", 4.3);
+  });
+
+  it("cancels an in-progress recording when Stop is pressed", async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole("button", { name: "Enable audio" }));
+    await screen.findByText("Ready");
+    fireEvent.click(screen.getByRole("button", { name: "Record one loop" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Stop$/ }));
+    expect(screen.getByText("Recording cancelled")).toBeInTheDocument();
   });
 });

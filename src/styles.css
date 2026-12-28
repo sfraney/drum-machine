@@ -132,6 +132,7 @@ h2 { margin-bottom: 0; font-size: 1.4rem; letter-spacing: -0.035em; }
 .transport__metronome { display: flex; align-items: center; gap: 8px; margin-left: auto; color: var(--muted); font-size: 0.82rem; }
 .transport__metronome input { width: 18px; height: 18px; accent-color: var(--accent); }
 .transport__hint { margin: 12px 0 0; color: var(--muted); font-size: 0.78rem; }
+.transport__recording-status { margin: 12px 0 0; color: #f6c77d; font-size: 0.82rem; font-weight: 650; }
 .transport__actions > button:focus-visible, .transport__field input:focus-visible, .transport__field select:focus-visible, .transport__metronome input:focus-visible { outline: 3px solid #f6a44d; outline-offset: 2px; }
 
 @media (max-width: 650px) {

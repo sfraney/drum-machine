@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { AudioEngine } from "./audio/AudioEngine";
-import { Transport, type TransportSnapshot } from "./audio/Transport";
+import { LoopScheduler } from "./audio/LoopScheduler";
+import { Recorder, type RecordingSnapshot } from "./audio/Recorder";
+import { Transport, getDurations, type TransportSnapshot } from "./audio/Transport";
+import type { GridSubdivision } from "./audio/Quantizer";
 import type { SampleName } from "./audio/samples";
 import { DrumPadGrid } from "./components/DrumPadGrid";
 
@@ -13,19 +16,32 @@ function describeError(error: unknown): string {
 export default function App() {
   const [engine] = useState(() => new AudioEngine());
   const [transport] = useState(() => new Transport(engine));
+  const [recorder] = useState(() => new Recorder());
+  const [loopScheduler] = useState(() => new LoopScheduler(transport, engine));
   const [transportState, setTransportState] = useState<TransportSnapshot>(() => transport.getSnapshot());
+  const [recordingState, setRecordingState] = useState<RecordingSnapshot>(() => recorder.getSnapshot());
+  const [subdivisionsPerBeat, setSubdivisionsPerBeat] = useState<GridSubdivision>(4);
   const [tempoDraft, setTempoDraft] = useState(() => String(transport.getSnapshot().config.tempo));
   const [status, setStatus] = useState<AudioStatus>("idle");
   const [errorMessage, setErrorMessage] = useState("");
 
   useEffect(() => {
-    const unsubscribe = transport.subscribe(setTransportState);
+    const unsubscribeRecording = recorder.subscribe((snapshot) => {
+      setRecordingState(snapshot);
+      if (snapshot.phase === "complete") loopScheduler.setEvents(snapshot.events);
+    });
+    const unsubscribeTransport = transport.subscribe((snapshot) => {
+      setTransportState(snapshot);
+      recorder.advance(engine.currentTime);
+      loopScheduler.update(snapshot);
+    });
     return () => {
-      unsubscribe();
+      unsubscribeRecording();
+      unsubscribeTransport();
       transport.dispose();
       engine.dispose();
     };
-  }, [engine, transport]);
+  }, [engine, loopScheduler, recorder, transport]);
 
   const enableAudio = async () => {
     setStatus("loading");
@@ -39,7 +55,11 @@ export default function App() {
     }
   };
 
-  const playSample = (name: SampleName) => engine.playSample(name);
+  const playSample = (name: SampleName) => {
+    const hitTime = engine.currentTime;
+    engine.playSampleAt(name, hitTime);
+    recorder.recordHit(name, hitTime);
+  };
   const canEditTransport = status === "ready" && transportState.phase === "stopped";
   const commitTempo = () => {
     const tempo = Number(tempoDraft);
@@ -48,6 +68,28 @@ export default function App() {
     } else {
       setTempoDraft(String(transportState.config.tempo));
     }
+  };
+  const startRecording = () => {
+    if (status !== "ready" || transportState.phase !== "stopped") return;
+    const timing = transport.start();
+    if (!timing) return;
+    loopScheduler.setEvents(null);
+    const durations = getDurations(transportState.config);
+    recorder.start({
+      loopStart: timing.loopStart,
+      loopSeconds: timing.loopSeconds,
+      pulseSeconds: durations.pulseSeconds,
+      subdivisionsPerBeat,
+      currentTime: engine.currentTime,
+    });
+  };
+  const stopTransport = () => {
+    recorder.cancel();
+    transport.stop();
+  };
+  const resetTransport = () => {
+    recorder.cancel();
+    transport.reset();
   };
 
   return (
@@ -159,16 +201,31 @@ export default function App() {
               {[1, 2, 3, 4].map((bars) => <option key={bars} value={bars}>{bars} {bars === 1 ? "bar" : "bars"}</option>)}
             </select>
           </label>
+          <label className="transport__field">
+            <span>Grid subdivisions per beat</span>
+            <select
+              aria-label="Grid subdivisions per beat"
+              value={subdivisionsPerBeat}
+              disabled={recordingState.phase === "count-in" || recordingState.phase === "recording"}
+              onChange={(event) => setSubdivisionsPerBeat(Number(event.currentTarget.value) as GridSubdivision)}
+            >
+              <option value={4}>4</option>
+              <option value={8}>8</option>
+            </select>
+          </label>
         </div>
 
         <div className="transport__actions">
           <button className="transport__play" type="button" onClick={() => transport.start()} disabled={status !== "ready" || transportState.phase === "playing" || transportState.phase === "count-in"}>
             {transportState.phase === "paused" ? "Resume" : "Play with count-in"}
           </button>
-          <button type="button" onClick={() => transport.stop()} disabled={transportState.phase === "stopped"}>
+          <button type="button" onClick={startRecording} disabled={status !== "ready" || transportState.phase !== "stopped" || recordingState.phase === "count-in" || recordingState.phase === "recording"}>
+            Record one loop
+          </button>
+          <button type="button" onClick={stopTransport} disabled={transportState.phase === "stopped"}>
             Stop
           </button>
-          <button type="button" onClick={() => transport.reset()} disabled={transportState.phase === "stopped"}>
+          <button type="button" onClick={resetTransport} disabled={transportState.phase === "stopped"}>
             Reset
           </button>
           <label className="transport__metronome">
@@ -181,6 +238,12 @@ export default function App() {
             Metronome during loop
           </label>
         </div>
+        <p className="transport__recording-status" role="status" aria-live="polite">
+          {recordingState.phase === "count-in" ? "Recording starts after count-in" :
+            recordingState.phase === "recording" ? "Recording · play the pads" :
+              recordingState.phase === "complete" ? recordingState.events ? `Recording complete · ${recordingState.events.length} hits captured` : "Recording complete · no hits captured" :
+                recordingState.phase === "cancelled" ? "Recording cancelled" : "Ready to record one loop"}
+        </p>
         <p className="transport__hint">BPM counts the time-signature denominator pulse. Count-in always clicks.</p>
       </section>
     </main>

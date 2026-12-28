@@ -7,6 +7,7 @@ export class AudioEngine {
   private initialization: Promise<void> | null = null;
   private readonly loader = new SampleLoader();
   private readonly scheduledClicks = new Map<OscillatorNode, number>();
+  private readonly scheduledSamples = new Map<AudioBufferSourceNode, number>();
 
   get currentTime(): number {
     return this.context?.currentTime ?? 0;
@@ -31,6 +32,14 @@ export class AudioEngine {
   }
 
   playSampleAt(name: SampleName, time: number, velocity = 1): void {
+    this.startSampleAt(name, time, velocity, false);
+  }
+
+  scheduleSampleAt(name: SampleName, time: number, velocity = 1): void {
+    this.startSampleAt(name, time, velocity, true);
+  }
+
+  private startSampleAt(name: SampleName, time: number, velocity: number, scheduled: boolean): void {
     const context = this.context;
     const buffer = this.buffers?.[name];
     if (!context || context.state !== "running" || !buffer) {
@@ -44,10 +53,13 @@ export class AudioEngine {
     source.connect(gain);
     gain.connect(context.destination);
     source.addEventListener("ended", () => {
+      this.scheduledSamples.delete(source);
       source.disconnect();
       gain.disconnect();
     }, { once: true });
-    source.start(Math.max(context.currentTime, time));
+    const startTime = Math.max(context.currentTime, time);
+    if (scheduled) this.scheduledSamples.set(source, startTime);
+    source.start(startTime);
   }
 
   scheduleClick(time: number, accent: boolean): void {
@@ -87,12 +99,26 @@ export class AudioEngine {
     }
   }
 
+  cancelScheduledSamples(afterTime: number): void {
+    const context = this.context;
+    if (!context) return;
+    for (const [source, startTime] of this.scheduledSamples) {
+      if (startTime < afterTime) continue;
+      try {
+        source.stop(context.currentTime);
+      } catch {
+        this.scheduledSamples.delete(source);
+      }
+    }
+  }
+
   dispose(): void {
     const context = this.context;
     this.context = null;
     this.buffers = null;
     this.initialization = null;
     this.scheduledClicks.clear();
+    this.scheduledSamples.clear();
     if (context && context.state !== "closed") {
       void context.close();
     }

@@ -7,6 +7,7 @@ type MockSource = {
   connect: ReturnType<typeof vi.fn>;
   disconnect: ReturnType<typeof vi.fn>;
   start: ReturnType<typeof vi.fn>;
+  stop: ReturnType<typeof vi.fn>;
   addEventListener: ReturnType<typeof vi.fn>;
 };
 
@@ -41,6 +42,7 @@ class MockAudioContext {
       connect: vi.fn(),
       disconnect: vi.fn(),
       start: vi.fn(),
+      stop: vi.fn(),
       addEventListener: vi.fn(),
     };
     this.sources.push(source);
@@ -133,6 +135,20 @@ describe("AudioEngine", () => {
     expect(context.oscillators[0].start).toHaveBeenCalledWith(1);
     engine.cancelScheduledClicks(0.5);
     expect(context.oscillators[0].stop).toHaveBeenLastCalledWith(0.25);
+    await engine.dispose();
+  });
+
+  it("schedules loop samples and cancels future loop hits", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(okResponse()));
+    vi.stubGlobal("AudioContext", MockAudioContext);
+    const engine = new AudioEngine();
+    await engine.initialize();
+
+    engine.scheduleSampleAt("kick", 1);
+    const context = MockAudioContext.instances[0];
+    expect(context.sources[0].start).toHaveBeenCalledWith(1);
+    engine.cancelScheduledSamples(0.5);
+    expect(context.sources[0].stop).toHaveBeenCalledWith(context.currentTime);
     await engine.dispose();
   });
 

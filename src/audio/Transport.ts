@@ -28,6 +28,18 @@ export type TransportAudio = {
   cancelScheduledClicks: (afterTime: number) => void;
 };
 
+export type TransportStartTiming = {
+  countInStart: number;
+  loopStart: number;
+  loopSeconds: number;
+};
+
+export type TransportPlaybackTiming = {
+  loopStart: number;
+  positionAtStart: number;
+  loopSeconds: number;
+};
+
 export const defaultTransportConfig: TransportConfig = {
   tempo: 120,
   numerator: 4,
@@ -106,6 +118,15 @@ export class Transport {
     };
   }
 
+  getPlaybackTiming(): TransportPlaybackTiming | null {
+    if (this.getCurrentPhase() !== "playing" || this.loopStart === null) return null;
+    return {
+      loopStart: this.loopStart,
+      positionAtStart: this.playbackPositionAtStart,
+      loopSeconds: getDurations(this.config).loopSeconds,
+    };
+  }
+
   subscribe(listener: (snapshot: TransportSnapshot) => void): () => void {
     this.listeners.add(listener);
     listener(this.getSnapshot());
@@ -134,12 +155,12 @@ export class Transport {
     this.emit();
   }
 
-  start(): void {
+  start(): TransportStartTiming | null {
     if (this.phase === "paused") {
       this.beginPlayback(this.savedLoopPosition);
-      return;
+      return null;
     }
-    if (this.phase !== "stopped") return;
+    if (this.phase !== "stopped") return null;
     this.countInStart = this.audio.currentTime + startLeadSeconds;
     this.loopStart = this.countInStart + getDurations(this.config).barSeconds;
     this.playbackPositionAtStart = 0;
@@ -150,6 +171,11 @@ export class Transport {
     this.startScheduler();
     this.scheduleUpcomingPulses();
     this.emit();
+    return {
+      countInStart: this.countInStart,
+      loopStart: this.loopStart,
+      loopSeconds: getDurations(this.config).loopSeconds,
+    };
   }
 
   stop(): void {
