@@ -394,23 +394,46 @@ the recorded loop understandable and support a few useful corrections.
 
 ### Work
 
--   Define a versioned project format for tempo, loop length,
-    quantization setting, sample references, and layers.
+-   Define the project file as a versioned JSON document. Give it a
+    format identifier and schema version, then store project settings
+    (tempo, time signature, loop length, and subdivisions per beat) and
+    stable sample or pad names at the top level.
+-   Store layers as an array. Each layer has an ID, name, mute state,
+    and its recorded events. Each event stores its pad name, quantized
+    step, and loop-relative time before quantization. Do not require a
+    separate event ID; the layer ID plus pad and step identify an event
+    under the current one-hit-per-pad-per-step rule.
+-   Derive quantized event time from the step and project settings
+    rather than storing a second copy that could disagree.
 -   Store event data separately from sample assets where practical.
 -   Implement save and load.
--   Handle missing or incompatible sample references.
+-   Save projects on the device so users can return to their work
+    without manually managing a file. Use browser-managed storage in the
+    web version, behind a small persistence boundary that can use the
+    platform's app storage if the app is later packaged.
+-   Let users export and import versioned project files for backup and
+    transfer between supported devices.
+-   When an imported project refers to an unavailable pad or sample,
+    ask the user to choose an available replacement for that reference.
+    Show the unavailable name and every affected layer before applying
+    the choice. Apply one chosen replacement to all events that use
+    that unavailable reference; do not silently substitute a pad or
+    build a general-purpose bulk editor. Allow the user to cancel the
+    import without changing the project.
+-   Reject unsupported project format versions and invalid project data
+    safely, with a clear explanation.
 -   Validate loaded project data before passing it to the audio engine.
 -   Test projects with multiple layers and dense event sequences.
--   Decide whether projects are stored locally in browser storage,
-    downloaded as files, or both.
 
 ### Exit criteria
 
 -   A project can be saved and reloaded without changing its timing or
     layer structure.
+-   A project remains available when the user returns to the app on the
+    same device, and can be exported and imported as a project file.
 -   Invalid or incompatible project data fails safely.
--   A project can be moved between supported devices if file
-    export/import is included.
+-   A project file can be moved between supported devices and imported
+    without changing its timing or layer structure.
 -   Automated tests cover valid round trips and rejection of invalid or
     incompatible project data.
 

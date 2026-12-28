@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AudioEngine } from "./audio/AudioEngine";
 import { LoopScheduler } from "./audio/LoopScheduler";
 import { Recorder, type RecordingSnapshot } from "./audio/Recorder";
@@ -9,6 +9,18 @@ import type { SampleName } from "./audio/samples";
 import { DrumPadGrid } from "./components/DrumPadGrid";
 import { LayerList } from "./components/LayerList";
 import { LayerTimeline } from "./components/LayerTimeline";
+import { IndexedDbProjectStorage, type ProjectStorage } from "./audio/ProjectStorage";
+import {
+  createProjectDocument,
+  getUnavailableSampleNames,
+  replaceUnavailableSampleNames,
+  toRuntimeProject,
+  validateProjectDocument,
+  type ProjectDocument,
+} from "./audio/Project";
+import { downloadProjectFile, readProjectFile } from "./audio/ProjectFiles";
+import { samples } from "./audio/samples";
+import { padLabels } from "./components/DrumPadGrid";
 
 type AudioStatus = "idle" | "loading" | "ready" | "error";
 
@@ -16,7 +28,10 @@ function describeError(error: unknown): string {
   return error instanceof Error ? error.message : "Audio could not be initialized.";
 }
 
-export default function App() {
+type AppProps = { projectStorage?: ProjectStorage };
+
+export default function App({ projectStorage }: AppProps = {}) {
+  const [storage] = useState(() => projectStorage ?? new IndexedDbProjectStorage());
   const [engine] = useState(() => new AudioEngine());
   const [transport] = useState(() => new Transport(engine));
   const [recorder] = useState(() => new Recorder());
@@ -33,6 +48,79 @@ export default function App() {
   const [tempoDraft, setTempoDraft] = useState(() => String(transport.getSnapshot().config.tempo));
   const [status, setStatus] = useState<AudioStatus>("idle");
   const [errorMessage, setErrorMessage] = useState("");
+  const [projectReady, setProjectReady] = useState(false);
+  const [projectError, setProjectError] = useState("");
+  const [projectNotice, setProjectNotice] = useState("Loading saved project…");
+  const [importDraft, setImportDraft] = useState<ProjectDocument | null>(null);
+  const [resolvedImport, setResolvedImport] = useState<ProjectDocument | null>(null);
+  const [replacements, setReplacements] = useState<Record<string, SampleName>>({});
+  const [importError, setImportError] = useState("");
+  const [exportedCurrentProject, setExportedCurrentProject] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const saveSequence = useRef(0);
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
+
+  useEffect(() => {
+    let active = true;
+    void storage.loadCurrent().then((stored) => {
+      if (!active) return;
+      if (stored === null) {
+        setProjectReady(true);
+        setProjectNotice("New project · saving on this device");
+        return;
+      }
+      const project = validateProjectDocument(stored);
+      const unavailable = getUnavailableSampleNames(project);
+      if (unavailable.length > 0) {
+        throw new Error(`Saved project refers to unavailable pads: ${unavailable.join(", ")}.`);
+      }
+      const runtime = toRuntimeProject(project);
+      transport.setConfig(runtime.config);
+      setSubdivisionsPerBeat(runtime.subdivisionsPerBeat);
+      setTempoDraft(String(runtime.config.tempo));
+      layers.replace(runtime.layers);
+      setProjectReady(true);
+      setProjectNotice("Saved project restored");
+    }).catch((error: unknown) => {
+      if (!active) return;
+      setProjectError(error instanceof Error ? error.message : "The saved project could not be loaded.");
+      setProjectNotice("Saved project needs attention");
+    });
+    return () => { active = false; };
+  }, [layers, storage, transport]);
+
+  useEffect(() => {
+    if (!projectReady) return;
+    const sequence = ++saveSequence.current;
+    const config = {
+      tempo: transportState.config.tempo,
+      numerator: transportState.config.numerator,
+      denominator: transportState.config.denominator,
+      loopBars: transportState.config.loopBars,
+    };
+    const project = createProjectDocument(config, subdivisionsPerBeat, layerState.layers);
+    setProjectNotice("Saving project…");
+    saveQueue.current = saveQueue.current.catch(() => undefined).then(() => storage.saveCurrent(project)).then(() => {
+      if (sequence === saveSequence.current) {
+        setProjectError("");
+        setProjectNotice("Project saved on this device");
+      }
+    }).catch((error: unknown) => {
+      if (sequence === saveSequence.current) {
+        setProjectError(error instanceof Error ? error.message : "Project could not be saved on this device.");
+        setProjectNotice("Project save failed");
+      }
+    });
+  }, [
+    layerState.layers,
+    projectReady,
+    storage,
+    subdivisionsPerBeat,
+    transportState.config.tempo,
+    transportState.config.numerator,
+    transportState.config.denominator,
+    transportState.config.loopBars,
+  ]);
 
   useEffect(() => {
     const unsubscribeRecording = recorder.subscribe((snapshot) => {
@@ -82,7 +170,7 @@ export default function App() {
     engine.playSampleAt(name, hitTime);
     recorder.recordHit(name, hitTime);
   };
-  const canEditTransport = status === "ready" && transportState.phase === "stopped" && layerState.layers.length === 0;
+  const canEditTransport = projectReady && status === "ready" && transportState.phase === "stopped" && layerState.layers.length === 0;
   const commitTempo = () => {
     const tempo = Number(tempoDraft);
     if (Number.isInteger(tempo) && tempo >= 40 && tempo <= 240) {
@@ -92,7 +180,7 @@ export default function App() {
     }
   };
   const startRecording = () => {
-    if (status !== "ready" || (transportState.phase !== "stopped" && transportState.phase !== "paused")) return;
+    if (!projectReady || status !== "ready" || (transportState.phase !== "stopped" && transportState.phase !== "paused")) return;
     if (transportState.phase === "paused") transport.reset();
     const timing = transport.startWithCountIn();
     if (!timing) return;
@@ -114,13 +202,173 @@ export default function App() {
     transport.reset();
   };
 
+  const exportCurrentProject = () => {
+    try {
+      downloadProjectFile(createProjectDocument(transportState.config, subdivisionsPerBeat, layerState.layers));
+      setProjectError("");
+      setImportError("");
+      setExportedCurrentProject(true);
+      return true;
+    } catch (error) {
+      const message = error instanceof Error ? `Export failed: ${error.message}` : "Project export failed.";
+      setProjectError(message);
+      setImportError(message);
+      setExportedCurrentProject(false);
+      return false;
+    }
+  };
+
+  const stageProjectFile = async (file: File) => {
+    setImportError("");
+    setReplacements({});
+    setResolvedImport(null);
+    setExportedCurrentProject(false);
+    try {
+      const project = await readProjectFile(file);
+      setImportDraft(project);
+      if (getUnavailableSampleNames(project).length === 0) setResolvedImport(project);
+    } catch (error) {
+      setImportDraft(null);
+      setImportError(error instanceof Error ? error.message : "Project file could not be read.");
+    }
+  };
+
+  const reviewSampleReplacements = () => {
+    if (!importDraft) return;
+    try {
+      setResolvedImport(replaceUnavailableSampleNames(importDraft, replacements));
+      setImportError("");
+    } catch (error) {
+      setImportError(error instanceof Error ? error.message : "Sample replacements are invalid.");
+    }
+  };
+
+  const applyImportedProject = async () => {
+    if (!resolvedImport) return;
+    try {
+      // Commit the new document first so a storage failure cannot discard the active project.
+      await saveQueue.current.catch(() => undefined);
+      await storage.saveCurrent(resolvedImport);
+      const runtime = toRuntimeProject(resolvedImport);
+      recorder.cancel();
+      transport.reset();
+      transport.setConfig(runtime.config);
+      setSubdivisionsPerBeat(runtime.subdivisionsPerBeat);
+      setTempoDraft(String(runtime.config.tempo));
+      layers.replace(runtime.layers);
+      setProjectError("");
+      setProjectNotice("Imported project saved on this device");
+      setImportDraft(null);
+      setResolvedImport(null);
+      setReplacements({});
+    } catch (error) {
+      setImportError(error instanceof Error ? `Import was not applied: ${error.message}` : "Import was not applied.");
+    }
+  };
+
+  const cancelImport = () => {
+    setImportDraft(null);
+    setResolvedImport(null);
+    setReplacements({});
+    setImportError("");
+  };
+
+  const startEmptyProject = async () => {
+    const empty = createProjectDocument(transport.getSnapshot().config, subdivisionsPerBeat, []);
+    try {
+      await storage.saveCurrent(empty);
+      setProjectError("");
+      setProjectReady(true);
+      setProjectNotice("New project · saving on this device");
+    } catch (error) {
+      setProjectError(error instanceof Error ? error.message : "Could not start a new project.");
+    }
+  };
+
+  const currentProjectIsNonEmpty = layerState.layers.length > 0;
+  const unavailableNames = importDraft ? getUnavailableSampleNames(importDraft) : [];
+  const selectedEveryReplacement = unavailableNames.every((name) => replacements[name]);
+
   return (
     <main className="app-shell">
       <header className="app-header">
         <p className="eyebrow">Live drum machine</p>
         <h1>Pad Room</h1>
         <p className="intro">Enable audio, then tap a pad to play the drum kit.</p>
+        <section className="project-tools" aria-label="Project files">
+          <div className="project-tools__actions">
+            <button type="button" onClick={exportCurrentProject} disabled={!projectReady}>Export project</button>
+            <button type="button" onClick={() => fileInput.current?.click()} disabled={!projectReady}>Import project</button>
+            <input
+              ref={fileInput}
+              className="project-tools__file"
+              type="file"
+              accept=".json,application/json"
+              aria-label="Choose a project file"
+              onChange={(event) => {
+                const file = event.currentTarget.files?.[0];
+                event.currentTarget.value = "";
+                if (file) void stageProjectFile(file);
+              }}
+            />
+          </div>
+          <p className="project-tools__status" role="status" aria-live="polite">{projectNotice}</p>
+          {projectError && (
+            <div className="project-tools__error" role="alert">
+              <span>{projectError}</span>
+              {!projectReady && <button type="button" onClick={() => void startEmptyProject()}>Start an empty project</button>}
+            </div>
+          )}
+          {importError && !importDraft && <p className="project-tools__error" role="alert">{importError}</p>}
+        </section>
       </header>
+
+      {(importDraft || resolvedImport) && (
+        <div className="project-dialog-backdrop">
+        <section className="project-dialog" role="dialog" aria-modal="true" aria-labelledby="project-dialog-title">
+          <h2 id="project-dialog-title">Import project</h2>
+          {importDraft && unavailableNames.length > 0 && !resolvedImport && (
+            <div className="project-dialog__mappings">
+              <p>This project uses pads that are unavailable in this version. Choose a replacement for each name.</p>
+              {unavailableNames.map((name) => {
+                const affectedLayers = importDraft.layers.filter((layer) => layer.events.some((event) => event.pad === name));
+                return (
+                  <label className="project-dialog__mapping" key={name}>
+                    <span><strong>{name}</strong> · used in {affectedLayers.length ? affectedLayers.map((layer) => layer.name).join(", ") : "no layers"}</span>
+                    <select aria-label={`Replacement for ${name}`} value={replacements[name] ?? ""} onChange={(event) => {
+                      const replacement = event.currentTarget.value as SampleName;
+                      setReplacements((current) => ({ ...current, [name]: replacement }));
+                    }}>
+                      <option value="" disabled>Choose a replacement</option>
+                      {(Object.keys(samples) as SampleName[]).map((pad) => <option key={pad} value={pad}>{padLabels[pad]}</option>)}
+                    </select>
+                  </label>
+                );
+              })}
+              {importError && <p className="project-tools__error" role="alert">{importError}</p>}
+              <div className="project-dialog__actions">
+                <button type="button" onClick={reviewSampleReplacements} disabled={!selectedEveryReplacement}>Review import</button>
+                <button type="button" onClick={cancelImport}>Cancel</button>
+              </div>
+            </div>
+          )}
+          {resolvedImport && (
+            <>
+              <p>{resolvedImport.layers.length} {resolvedImport.layers.length === 1 ? "layer" : "layers"} will replace the current project.</p>
+              {currentProjectIsNonEmpty && <p>The current project has {layerState.layers.length} layers. Export it first if you want to keep a separate copy.</p>}
+              {importError && <p className="project-tools__error" role="alert">{importError}</p>}
+              <div className="project-dialog__actions">
+                {currentProjectIsNonEmpty && <button type="button" onClick={() => { exportCurrentProject(); }} disabled={exportedCurrentProject}>
+                  {exportedCurrentProject ? "Current project exported" : "Export current project"}
+                </button>}
+                <button type="button" onClick={() => void applyImportedProject()}>{currentProjectIsNonEmpty ? (exportedCurrentProject ? "Replace project" : "Replace without exporting") : "Import project"}</button>
+                <button type="button" onClick={cancelImport}>Cancel</button>
+              </div>
+            </>
+          )}
+        </section>
+        </div>
+      )}
 
       {transportState.phase === "count-in" && (
         <div className="count-in-overlay" aria-hidden="true">
@@ -238,10 +486,10 @@ export default function App() {
         </div>
 
         <div className="transport__actions">
-          <button className="transport__play" type="button" onClick={() => transport.start()} disabled={status !== "ready" || transportState.phase === "playing" || transportState.phase === "count-in"}>
+          <button className="transport__play" type="button" onClick={() => transport.start()} disabled={!projectReady || status !== "ready" || transportState.phase === "playing" || transportState.phase === "count-in"}>
             Play
           </button>
-          <button type="button" onClick={startRecording} disabled={status !== "ready" || (transportState.phase !== "stopped" && transportState.phase !== "paused") || recordingState.phase === "count-in" || recordingState.phase === "recording"}>
+          <button type="button" onClick={startRecording} disabled={!projectReady || status !== "ready" || (transportState.phase !== "stopped" && transportState.phase !== "paused") || recordingState.phase === "count-in" || recordingState.phase === "recording"}>
             Record
           </button>
           <button type="button" onClick={stopTransport} disabled={transportState.phase === "stopped"}>

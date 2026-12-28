@@ -50,6 +50,16 @@ export class LayerManager {
     return { ...layer, events: layer.events.map((event) => ({ ...event })) };
   }
 
+  replace(layers: PerformanceLayer[]): void {
+    this.layers = layers.map((layer) => ({ ...layer, events: layer.events.map((event) => ({ ...event })) }));
+    this.selectedId = this.layers[0]?.id ?? null;
+    this.nextId = this.layers.reduce((nextId, layer) => {
+      const match = /^layer-(\d+)$/.exec(layer.id);
+      return match ? Math.max(nextId, Number(match[1]) + 1) : nextId;
+    }, 1);
+    this.emit();
+  }
+
   select(id: string): void {
     if (!this.layers.some((layer) => layer.id === id) || this.selectedId === id) return;
     this.selectedId = id;
