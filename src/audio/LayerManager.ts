@@ -1,3 +1,4 @@
+import type { SampleName } from "./samples";
 import type { RecordedEvent } from "./Recorder";
 
 export type PerformanceLayer = {
@@ -33,12 +34,15 @@ export class LayerManager {
 
   add(events: RecordedEvent[]): PerformanceLayer | null {
     if (events.length === 0) return null;
+    const uniqueEvents = events.filter((event, index, all) =>
+      all.findIndex((candidate) => candidate.pad === event.pad && candidate.step === event.step) === index,
+    );
     const index = this.nextId++;
     const layer: PerformanceLayer = {
       id: `layer-${index}`,
       name: `Layer ${index}`,
       muted: false,
-      events: events.map((event) => ({ ...event })),
+      events: uniqueEvents.map((event) => ({ ...event })),
     };
     this.layers = [...this.layers, layer];
     this.selectedId = layer.id;
@@ -54,6 +58,37 @@ export class LayerManager {
 
   toggleMuted(id: string): void {
     this.layers = this.layers.map((layer) => layer.id === id ? { ...layer, muted: !layer.muted } : layer);
+    this.emit();
+  }
+
+  addEvent(id: string, event: RecordedEvent): void {
+    const layer = this.layers.find((candidate) => candidate.id === id);
+    if (!layer || layer.events.some((candidate) => candidate.pad === event.pad && candidate.step === event.step)) return;
+    this.layers = this.layers.map((candidate) => candidate.id === id
+      ? { ...candidate, events: [...candidate.events, { ...event }].sort((a, b) => a.step - b.step) }
+      : candidate);
+    this.emit();
+  }
+
+  deleteEvent(id: string, step: number, pad: SampleName): void {
+    const layer = this.layers.find((candidate) => candidate.id === id);
+    if (!layer || !layer.events.some((event) => event.step === step && event.pad === pad)) return;
+    this.layers = this.layers.map((candidate) => candidate.id === id
+      ? { ...candidate, events: candidate.events.filter((event) => event.step !== step || event.pad !== pad) }
+      : candidate);
+    this.emit();
+  }
+
+  recharacterizeEvent(id: string, step: number, oldPad: SampleName, newPad: SampleName): void {
+    const layer = this.layers.find((candidate) => candidate.id === id);
+    if (!layer || oldPad === newPad || !layer.events.some((event) => event.step === step && event.pad === oldPad)) return;
+    if (layer.events.some((event) => event.step === step && event.pad === newPad)) {
+      this.deleteEvent(id, step, oldPad);
+      return;
+    }
+    this.layers = this.layers.map((candidate) => candidate.id === id
+      ? { ...candidate, events: candidate.events.map((event) => event.step === step && event.pad === oldPad ? { ...event, pad: newPad } : event) }
+      : candidate);
     this.emit();
   }
 

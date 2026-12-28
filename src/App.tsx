@@ -8,6 +8,7 @@ import type { GridSubdivision } from "./audio/Quantizer";
 import type { SampleName } from "./audio/samples";
 import { DrumPadGrid } from "./components/DrumPadGrid";
 import { LayerList } from "./components/LayerList";
+import { LayerTimeline } from "./components/LayerTimeline";
 
 type AudioStatus = "idle" | "loading" | "ready" | "error";
 
@@ -227,7 +228,7 @@ export default function App() {
             <select
               aria-label="Grid subdivisions per beat"
               value={subdivisionsPerBeat}
-              disabled={recordingState.phase === "count-in" || recordingState.phase === "recording"}
+              disabled={layerState.layers.length > 0 || recordingState.phase === "count-in" || recordingState.phase === "recording"}
               onChange={(event) => setSubdivisionsPerBeat(Number(event.currentTarget.value) as GridSubdivision)}
             >
               <option value={4}>4</option>
@@ -272,6 +273,29 @@ export default function App() {
         onSelect={(id) => layers.select(id)}
         onToggleMuted={(id) => layers.toggleMuted(id)}
         onDelete={(id) => layers.delete(id)}
+      />
+      <LayerTimeline
+        layer={layerState.layers.find((layer) => layer.id === layerState.selectedId) ?? null}
+        numerator={transportState.config.numerator}
+        loopBars={transportState.config.loopBars}
+        subdivisionsPerBeat={subdivisionsPerBeat}
+        onAdd={(pad, step) => {
+          if (!layerState.selectedId) return;
+          const stepSeconds = getDurations(transportState.config).pulseSeconds / subdivisionsPerBeat;
+          const baseTime = step * stepSeconds;
+          layers.addEvent(layerState.selectedId, {
+            pad,
+            step,
+            positionSeconds: baseTime,
+            unquantizedPositionSeconds: baseTime,
+          });
+        }}
+        onDelete={(pad, step) => {
+          if (layerState.selectedId) layers.deleteEvent(layerState.selectedId, step, pad);
+        }}
+        onRecharacterize={(oldPad, newPad, step) => {
+          if (layerState.selectedId) layers.recharacterizeEvent(layerState.selectedId, step, oldPad, newPad);
+        }}
       />
     </main>
   );

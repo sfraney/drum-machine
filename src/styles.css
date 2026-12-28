@@ -156,6 +156,45 @@ h2 { margin-bottom: 0; font-size: 1.4rem; letter-spacing: -0.035em; }
 .layer-row__state { color: var(--muted); font-size: 0.72rem; }
 .layer-row button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
+.timeline {
+  margin-top: 20px;
+  padding: clamp(18px, 4vw, 28px);
+  border: 1px solid #ffffff16;
+  border-radius: 20px;
+  background: #1b1c20dc;
+}
+.timeline__heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
+.timeline__heading .eyebrow { margin-bottom: 5px; }
+.timeline__layer-name { color: var(--accent); font-size: 0.85rem; font-weight: 700; }
+.timeline__empty, .timeline__hint, .timeline__footer { margin: 0; color: var(--muted); font-size: 0.8rem; }
+.timeline__hint { margin-bottom: 12px; }
+.timeline__empty-pad-picker { display: flex; align-items: center; gap: 9px; margin-bottom: 10px; color: var(--muted); font-size: 0.75rem; }
+.timeline__empty-pad-picker select { min-height: 38px; padding: 0 10px; border: 1px solid #ffffff20; border-radius: 8px; color: #f4f1ec; background: #111215; font: inherit; }
+.timeline__empty-pad-picker select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.timeline__scroll { overflow-x: auto; overscroll-behavior-inline: contain; padding-bottom: 8px; }
+.timeline__scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.timeline__board { width: max-content; min-width: 100%; }
+.timeline__ruler, .timeline__row { display: flex; align-items: stretch; }
+.timeline__pad-label { display: flex; width: 122px; min-width: 122px; align-items: center; padding: 0 10px; color: var(--muted); font-size: 0.73rem; font-weight: 700; }
+.timeline__cells { display: grid; grid-template-columns: repeat(var(--step-count), 34px); }
+.timeline__ruler-cell { display: flex; height: 30px; align-items: center; justify-content: center; border-left: 1px solid #ffffff0c; color: #9a9ba3; font-size: 0.58rem; }
+.timeline__ruler-cell--beat { border-left-color: #ffffff20; }
+.timeline__ruler-cell--bar { border-left: 2px solid #f6a44d77; color: #f6c77d; }
+.timeline__cell { position: relative; display: grid; width: 34px; height: 44px; place-items: center; padding: 0; border: 0; border-left: 1px solid #ffffff0c; border-bottom: 1px solid #ffffff0c; color: inherit; background: #121316a8; cursor: pointer; }
+.timeline__cell--beat { border-left-color: #ffffff20; }
+.timeline__cell--bar { border-left: 2px solid #f6a44d77; }
+.timeline__cell:hover { background: #ffffff0b; }
+.timeline__cell--hit { background: #f6a44d12; }
+.timeline__cell--selected { box-shadow: inset 0 0 0 2px var(--accent); }
+.timeline__cell:focus-visible { z-index: 1; outline: 2px solid var(--accent); outline-offset: -2px; }
+.timeline__hit-dot { width: 13px; height: 13px; border: 2px solid #21180f; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px #f6a44d66; }
+.timeline__editor { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; margin-top: 14px; padding: 12px; border: 1px solid #f6a44d55; border-radius: 12px; background: #111215; }
+.timeline__pad-picker { display: flex; min-width: min(220px, 100%); flex: 1; flex-direction: column; gap: 5px; color: var(--muted); font-size: 0.72rem; font-weight: 650; }
+.timeline__pad-picker select, .timeline__delete { min-height: 40px; padding: 0 11px; border: 1px solid #ffffff20; border-radius: 8px; color: #f4f1ec; background: #222328; font: inherit; }
+.timeline__delete { cursor: pointer; }
+.timeline__pad-picker select:focus-visible, .timeline__delete:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.timeline__footer { margin-top: 12px; }
+
 @media (max-width: 650px) {
   .pad-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .drum-pad { min-height: 105px; padding: 14px; }
@@ -166,6 +205,9 @@ h2 { margin-bottom: 0; font-size: 1.4rem; letter-spacing: -0.035em; }
   .layer-row { flex-wrap: wrap; }
   .layer-row .layer-row__select { flex-basis: 100%; }
   .layer-row > button:not(.layer-row__select) { flex: 1; }
+  .timeline__pad-label { width: 96px; min-width: 96px; padding-inline: 6px; font-size: 0.66rem; }
+  .timeline__cells { grid-template-columns: repeat(var(--step-count), 30px); }
+  .timeline__cell { width: 30px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

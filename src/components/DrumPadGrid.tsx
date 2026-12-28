@@ -6,7 +6,7 @@ type DrumPadGridProps = {
   onPlay: (name: SampleName) => void;
 };
 
-const labels: Record<SampleName, string> = {
+export const padLabels: Record<SampleName, string> = {
   crash1: "Crash 1",
   crash2: "Crash 2",
   hiFloorTom: "High Floor Tom",
@@ -26,7 +26,7 @@ export function DrumPadGrid({ disabled = false, onPlay }: DrumPadGridProps) {
         <DrumPad
           key={name}
           name={name}
-          label={labels[name]}
+          label={padLabels[name]}
           disabled={disabled}
           onPlay={onPlay}
         />

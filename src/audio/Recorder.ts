@@ -77,6 +77,7 @@ export class Recorder {
     if (audioTime < this.startTime || audioTime >= this.endTime) return;
     const positionSeconds = audioTime - this.startTime;
     const quantized = quantizePosition(positionSeconds, this.loopSeconds, this.pulseSeconds, this.subdivisionsPerBeat);
+    if (this.capturedEvents.some((event) => event.pad === pad && event.step === quantized.step)) return;
     this.capturedEvents.push({
       pad,
       step: quantized.step,

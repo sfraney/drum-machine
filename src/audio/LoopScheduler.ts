@@ -24,7 +24,11 @@ export class LoopScheduler {
     const nextById = new Map(nextLayers.map((layer) => [layer.id, layer]));
     for (const current of this.layers) {
       const next = nextById.get(current.id);
-      if (!next || (!current.muted && next.muted)) {
+      const eventsChanged = !next || current.events.length !== next.events.length || current.events.some((event, index) => {
+        const nextEvent = next.events[index];
+        return !nextEvent || event.pad !== nextEvent.pad || event.step !== nextEvent.step || event.positionSeconds !== nextEvent.positionSeconds;
+      });
+      if (eventsChanged || (!current.muted && next?.muted)) {
         this.audio.cancelScheduledSamples(this.audio.currentTime, current.id);
         for (const key of this.scheduledOccurrences.keys()) {
           if (key.startsWith(`${current.id}:`)) this.scheduledOccurrences.delete(key);
