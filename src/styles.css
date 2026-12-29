@@ -83,6 +83,7 @@ h1 { margin-bottom: 10px; font-size: clamp(2.5rem, 8vw, 4.5rem); letter-spacing:
 .project-dialog__actions button:first-child { border-color: transparent; color: #21180f; background: var(--accent); font-weight: 750; }
 
 .instrument {
+  margin-top: 10px;
   padding: clamp(18px, 4vw, 32px);
   border: 1px solid #ffffff16;
   border-radius: 24px;
@@ -149,19 +150,17 @@ h2 { margin-bottom: 0; font-size: 1.4rem; letter-spacing: -0.035em; }
 }
 
 .transport {
-  margin-top: 20px;
+  margin-top: 14px;
   padding: clamp(18px, 4vw, 28px);
   border: 1px solid #ffffff16;
   border-radius: 20px;
   background: #1b1c20dc;
 }
-.transport__heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
-.transport__heading .eyebrow { margin-bottom: 5px; }
 .status--count-in { border-color: #f6a44d66; color: #f6c77d; }
 .status--playing { border-color: #3e8c6b66; color: #83d6ad; }
 .status--paused { border-color: #f6a44d66; color: #f6c77d; }
-.transport__settings { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.transport__field { display: flex; min-width: 0; flex-direction: column; gap: 7px; color: var(--muted); font-size: 0.77rem; font-weight: 650; }
+.transport__settings { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; }
+.transport__field { display: flex; min-width: 0; align-items: center; gap: 7px; color: var(--muted); font-size: 0.77rem; font-weight: 650; white-space: nowrap; }
 .transport__field input, .transport__field select, .transport__actions > button {
   min-height: 42px;
   padding: 0 11px;
@@ -171,22 +170,24 @@ h2 { margin-bottom: 0; font-size: 1.4rem; letter-spacing: -0.035em; }
   background: #111215;
   font: inherit;
 }
-.transport__field select { width: 100%; }
+.transport__field input { width: 68px; }
+.transport__field select { width: auto; max-width: 116px; }
 .transport__signature { display: flex; align-items: center; gap: 8px; }
-.transport__signature select { flex: 1; min-width: 0; }
+.transport__signature select { width: 48px; min-width: 0; }
 .transport__field input:disabled, .transport__field select:disabled { opacity: 0.62; }
-.transport__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin-top: 16px; }
-.transport__actions > button { cursor: pointer; }
+.transport__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin-top: 14px; }
+.transport__actions > button { display: grid; width: 44px; min-width: 44px; place-items: center; padding: 0; cursor: pointer; }
 .transport__actions > button:disabled { cursor: default; opacity: 0.45; }
 .transport__actions > .transport__play { border-color: transparent; color: #21180f; background: var(--accent); font-weight: 750; }
-.transport__metronome { display: flex; align-items: center; gap: 8px; margin-left: auto; color: var(--muted); font-size: 0.82rem; }
+.transport__icon { width: 20px; height: 20px; fill: currentColor; }
+.transport__icon--reset { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.transport__position { margin-left: auto; }
+.transport__metronome { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 0.82rem; }
 .transport__metronome input { width: 18px; height: 18px; accent-color: var(--accent); }
-.transport__hint { margin: 12px 0 0; color: var(--muted); font-size: 0.78rem; }
-.transport__recording-status { margin: 12px 0 0; color: #f6c77d; font-size: 0.82rem; font-weight: 650; }
 .transport__actions > button:focus-visible, .transport__field input:focus-visible, .transport__field select:focus-visible, .transport__metronome input:focus-visible { outline: 3px solid #f6a44d; outline-offset: 2px; }
 
 .layers {
-  margin-top: 20px;
+  margin-top: 10px;
   padding: clamp(18px, 4vw, 28px);
   border: 1px solid #ffffff16;
   border-radius: 20px;
@@ -248,9 +249,7 @@ h2 { margin-bottom: 0; font-size: 1.4rem; letter-spacing: -0.035em; }
   .pad-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .drum-pad { min-height: 105px; padding: 14px; }
   .audio-actions { align-items: flex-start; flex-direction: column; }
-  .transport__settings { grid-template-columns: 1fr 1fr; }
-  .transport__field:first-child { grid-column: 1 / -1; }
-  .transport__metronome { margin-left: 0; }
+  .transport__settings { gap: 10px 12px; }
   .layer-row { flex-wrap: wrap; }
   .layer-row .layer-row__select { flex-basis: 100%; }
   .layer-row > button:not(.layer-row__select) { flex: 1; }

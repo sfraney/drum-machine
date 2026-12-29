@@ -22,6 +22,19 @@ import { downloadProjectFile, readProjectFile } from "./audio/ProjectFiles";
 import { samples } from "./audio/samples";
 import { padLabels } from "./components/DrumPadGrid";
 
+type TransportControlIconKind = "play" | "stop" | "reset" | "record";
+
+function TransportControlIcon({ kind }: { kind: TransportControlIconKind }) {
+  return (
+    <svg className={`transport__icon transport__icon--${kind}`} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      {kind === "play" && <path d="M7 4.8c0-.8.9-1.3 1.6-.9l10.1 7.2a1.1 1.1 0 0 1 0 1.8L8.6 20.1c-.7.5-1.6 0-1.6-.9V4.8Z" />}
+      {kind === "stop" && <rect x="5" y="5" width="14" height="14" rx="1" />}
+      {kind === "reset" && <path d="M4.8 10A7.5 7.5 0 1 1 5 15.2M4.8 10V4.8M4.8 10H10" />}
+      {kind === "record" && <circle cx="12" cy="12" r="7.5" />}
+    </svg>
+  );
+}
+
 type AudioStatus = "idle" | "loading" | "ready" | "error";
 
 function describeError(error: unknown): string {
@@ -433,51 +446,11 @@ export default function App({ projectStorage }: AppProps = {}) {
         </button>
       </div>
 
-      <div id="perform-panel" className="app-tab-panel" role="tabpanel" aria-labelledby="perform-tab" hidden={activeTab !== "perform"}>
-      <section className="instrument" aria-labelledby="kit-heading">
-        <div className="instrument__heading">
-          <div>
-            <p className="eyebrow">Electronic kit</p>
-            <h2 id="kit-heading">Drum pads</h2>
-          </div>
-          <span className={`status status--${status}`} role="status">
-            {status === "ready" ? "Ready" : status === "loading" ? "Loading samples…" : status === "error" ? "Needs attention" : "Audio off"}
-          </span>
-        </div>
-
-        <DrumPadGrid disabled={status !== "ready"} onPlay={playSample} />
-
-        <div className="audio-actions">
-          <button className="enable-button" type="button" onClick={enableAudio} disabled={status === "loading"}>
-            {status === "ready" ? "Audio enabled" : status === "loading" ? "Loading…" : status === "error" ? "Retry audio setup" : "Enable audio"}
-          </button>
-          <p className="audio-hint">
-            {status === "ready" ? "Pads are ready. Hits can overlap and repeat." : "Audio starts after you press the button."}
-          </p>
-        </div>
-        {status === "error" && <p className="error-message" role="alert">{errorMessage}</p>}
-      </section>
-
-      <section className="transport" aria-labelledby="transport-heading">
-        <div className="transport__heading">
-          <div>
-            <p className="eyebrow">Musical clock</p>
-            <h2 id="transport-heading">Transport</h2>
-          </div>
-          <span className={`status status--${transportState.phase}`} role="status" aria-live="polite">
-            {transportState.phase === "count-in"
-              ? `Count-in · pulse ${transportState.pulse}/${transportState.config.numerator}`
-              : transportState.phase === "playing"
-                ? `Bar ${transportState.bar} · pulse ${transportState.pulse}`
-                : transportState.phase === "paused"
-                  ? `Paused · bar ${transportState.bar} · pulse ${transportState.pulse}`
-                  : "Stopped · loop start"}
-          </span>
-        </div>
+      <section className="transport" aria-label="Transport controls">
 
         <div className="transport__settings">
           <label className="transport__field">
-            <span>Tempo (BPM)</span>
+            <span>Tempo</span>
             <input
               aria-label="Tempo (BPM)"
               type="number"
@@ -491,7 +464,7 @@ export default function App({ projectStorage }: AppProps = {}) {
             />
           </label>
           <label className="transport__field">
-            <span>Time signature</span>
+            <span>Time sig.</span>
             <span className="transport__signature">
               <select
                 aria-label="Time signature numerator"
@@ -517,7 +490,7 @@ export default function App({ projectStorage }: AppProps = {}) {
             </span>
           </label>
           <label className="transport__field">
-            <span>Loop length</span>
+            <span>Loop</span>
             <select
               aria-label="Loop length in bars"
               value={transportState.config.loopBars}
@@ -528,7 +501,7 @@ export default function App({ projectStorage }: AppProps = {}) {
             </select>
           </label>
           <label className="transport__field">
-            <span>Grid subdivisions per beat</span>
+            <span>Grid / beat</span>
             <select
               aria-label="Grid subdivisions per beat"
               value={subdivisionsPerBeat}
@@ -542,18 +515,45 @@ export default function App({ projectStorage }: AppProps = {}) {
         </div>
 
         <div className="transport__actions">
-          <button className="transport__play" type="button" onClick={() => transport.start()} disabled={!projectReady || status !== "ready" || transportState.phase === "playing" || transportState.phase === "count-in"}>
-            Play
+          <button
+            className="transport__play"
+            type="button"
+            aria-label={transportState.phase === "playing" ? "Stop" : "Play"}
+            title={transportState.phase === "playing" ? "Stop" : "Play"}
+            onClick={() => transportState.phase === "playing" ? stopTransport() : transport.start()}
+            disabled={transportState.phase === "playing"
+              ? false
+              : !projectReady || status !== "ready" || transportState.phase === "count-in"}
+          >
+            <TransportControlIcon kind={transportState.phase === "playing" ? "stop" : "play"} />
           </button>
-          <button type="button" onClick={startRecording} disabled={!projectReady || status !== "ready" || (transportState.phase !== "stopped" && transportState.phase !== "paused") || recordingState.phase === "count-in" || recordingState.phase === "recording"}>
-            Record
+          <button
+            type="button"
+            aria-label="Record"
+            title="Record"
+            onClick={startRecording}
+            disabled={!projectReady || status !== "ready" || (transportState.phase !== "stopped" && transportState.phase !== "paused") || recordingState.phase === "count-in" || recordingState.phase === "recording"}
+          >
+            <TransportControlIcon kind="record" />
           </button>
-          <button type="button" onClick={stopTransport} disabled={transportState.phase === "stopped"}>
-            Stop
+          <button
+            type="button"
+            aria-label="Reset"
+            title="Reset"
+            onClick={resetTransport}
+            disabled={transportState.phase === "stopped"}
+          >
+            <TransportControlIcon kind="reset" />
           </button>
-          <button type="button" onClick={resetTransport} disabled={transportState.phase === "stopped"}>
-            Reset
-          </button>
+          <span className={`transport__position status status--${transportState.phase}`} role="status" aria-live="polite">
+            {transportState.phase === "count-in"
+              ? `Count-in · pulse ${transportState.pulse}/${transportState.config.numerator}`
+              : transportState.phase === "playing"
+                ? `Bar ${transportState.bar} · pulse ${transportState.pulse}`
+                : transportState.phase === "paused"
+                  ? `Paused · bar ${transportState.bar} · pulse ${transportState.pulse}`
+                  : "Stopped · loop start"}
+          </span>
           <label className="transport__metronome">
             <input
               type="checkbox"
@@ -561,16 +561,36 @@ export default function App({ projectStorage }: AppProps = {}) {
               disabled={status !== "ready"}
               onChange={(event) => transport.setMetronomeEnabled(event.currentTarget.checked)}
             />
-            Metronome during loop
+            Metronome
           </label>
         </div>
-        <p className="transport__recording-status" role="status" aria-live="polite">
-          {recordingState.phase === "count-in" ? "Recording starts after count-in" :
-            recordingState.phase === "recording" ? `Recording · loop pass ${recordingState.passNumber}` :
-                recordingState.phase === "cancelled" ? "Recording cancelled" : "Ready to record"}
-        </p>
-        <p className="transport__hint">BPM counts the time-signature denominator pulse. Record count-in always clicks.</p>
       </section>
+
+      <div id="perform-panel" className="app-tab-panel" role="tabpanel" aria-labelledby="perform-tab" hidden={activeTab !== "perform"}>
+      <section className="instrument" aria-labelledby="kit-heading">
+        <div className="instrument__heading">
+          <div>
+            <p className="eyebrow">Electronic kit</p>
+            <h2 id="kit-heading">Drum pads</h2>
+          </div>
+          <span className={`status status--${status}`} role="status">
+            {status === "ready" ? "Ready" : status === "loading" ? "Loading samples…" : status === "error" ? "Needs attention" : "Audio off"}
+          </span>
+        </div>
+
+        <DrumPadGrid disabled={status !== "ready"} onPlay={playSample} />
+
+        <div className="audio-actions">
+          <button className="enable-button" type="button" onClick={enableAudio} disabled={status === "loading"}>
+            {status === "ready" ? "Audio enabled" : status === "loading" ? "Loading…" : status === "error" ? "Retry audio setup" : "Enable audio"}
+          </button>
+          <p className="audio-hint">
+            {status === "ready" ? "Pads are ready. Hits can overlap and repeat." : "Audio starts after you press the button."}
+          </p>
+        </div>
+        {status === "error" && <p className="error-message" role="alert">{errorMessage}</p>}
+      </section>
+
       </div>
 
       <div id="layers-panel" className="app-tab-panel" role="tabpanel" aria-labelledby="layers-tab" hidden={activeTab !== "layers"}>

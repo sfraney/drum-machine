@@ -126,6 +126,17 @@ describe("App audio setup and pads", () => {
     expect(screen.getByRole("combobox", { name: "Loop length in bars" })).toHaveValue("2");
   });
 
+  it("keeps one shared transport above both tab panels", async () => {
+    renderApp();
+    expect(screen.getAllByRole("region", { name: "Transport controls" })).toHaveLength(1);
+    expect(screen.getByRole("spinbutton", { name: "Tempo (BPM)" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Layers" }));
+    expect(screen.getAllByRole("region", { name: "Transport controls" })).toHaveLength(1);
+    expect(screen.getByRole("spinbutton", { name: "Tempo (BPM)" })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Metronome" })).toBeInTheDocument();
+  });
+
   it("commits a typed tempo when the field loses focus", async () => {
     const user = userEvent.setup();
     renderApp();
@@ -183,10 +194,10 @@ describe("App audio setup and pads", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Loop length in bars" }), { target: { value: "1" } });
     fireEvent.click(screen.getByRole("button", { name: "Record" }));
 
-    expect(screen.getByText("Recording starts after count-in")).toBeInTheDocument();
+    expect(screen.getByText("Count-in · pulse 1/4")).toBeInTheDocument();
     engineMock.currentTime = 2.1;
     act(() => vi.advanceTimersByTime(25));
-    expect(screen.getByText("Recording · loop pass 1")).toBeInTheDocument();
+    expect(screen.getByText("Bar 1 · pulse 1")).toBeInTheDocument();
 
     engineMock.currentTime = 2.3;
     fireEvent.pointerDown(screen.getByRole("button", { name: "Play Kick" }));
@@ -194,8 +205,9 @@ describe("App audio setup and pads", () => {
 
     engineMock.currentTime = 4.1;
     act(() => vi.advanceTimersByTime(25));
-    expect(screen.getByText("Recording · loop pass 2")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Layers" })).toBeInTheDocument();
+    expect(screen.getByText("Bar 1 · pulse 1")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Layers" }));
+    expect(screen.getByRole("tab", { name: "Layers" })).toBeInTheDocument();
     expect(screen.getAllByText("Layer 1").length).toBeGreaterThan(0);
     expect(screen.getByText(/Bar 1 · pulse 1/)).toBeInTheDocument();
     engineMock.currentTime = 4.25;
@@ -221,15 +233,17 @@ describe("App audio setup and pads", () => {
     expect(screen.getByRole("button", { name: "Play" })).toBeEnabled();
   });
 
-  it("cancels an in-progress recording when Stop is pressed", async () => {
+  it("shows Stop only during playback and keeps Reset available during count-in", async () => {
     renderApp();
     fireEvent.click(screen.getByRole("button", { name: "Enable audio" }));
     await screen.findByText("Ready");
     fireEvent.click(screen.getByRole("button", { name: "Record" }));
-    fireEvent.click(screen.getByRole("button", { name: /^Stop$/ }));
-    expect(screen.getByText("Recording cancelled")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Stop" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Play" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    expect(screen.getByText("Stopped · loop start")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Record" }));
-    expect(screen.getByText("Recording starts after count-in")).toBeInTheDocument();
+    expect(screen.getByText("Count-in · pulse 1/4")).toBeInTheDocument();
     expect(screen.getByTestId("count-in-countdown")).toBeInTheDocument();
   });
 
@@ -239,10 +253,9 @@ describe("App audio setup and pads", () => {
     await screen.findByText("Ready");
     fireEvent.click(screen.getByRole("button", { name: "Record" }));
     fireEvent.click(screen.getByRole("button", { name: "Reset" }));
-    expect(screen.getByText("Recording cancelled")).toBeInTheDocument();
     expect(screen.getByText("Stopped · loop start")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Record" }));
-    expect(screen.getByText("Recording starts after count-in")).toBeInTheDocument();
+    expect(screen.getByText("Count-in · pulse 1/4")).toBeInTheDocument();
   });
 
   it("restores a saved project and keeps it intact when an import is canceled", async () => {
