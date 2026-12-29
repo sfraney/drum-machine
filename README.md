@@ -4,13 +4,15 @@ Pad Room is a browser-based drum performance and looping app. Play drum samples 
 
 ## Features
 
-- Ten built-in drum pads with locally bundled WAV samples.
-- Tempo, time signature, loop length, and timing-grid controls.
-- Optional metronome and count-in for recording.
-- Repeating loop playback, overdubbing, and independent layer mute and delete controls.
-- Timeline view for inspecting and editing recorded hits.
-- Automatic project saving in the browser, plus project file import and export.
-- WAV export of the current loop.
+- Ten built-in electronic drum pads with locally bundled WAV samples. Live hits can overlap and repeat.
+- Configurable tempo (40–240 BPM), time signature, one-to-four-bar loop length, and four- or eight-part beat grid.
+- Audio-clock transport with play, pause/resume, reset, an optional metronome, and a count-in before recording.
+- Quantized loop recording and overdubbing. Each take becomes a separate layer and only takes with hits are kept.
+- Layer selection, mute/unmute, and independent deletion.
+- Timeline editing for the selected layer: add hits on empty grid positions, delete hits, or change a hit's pad.
+- Automatic saving of the current project in browser IndexedDB, plus versioned project file import and export.
+- Import review with replacement choices when a project refers to pad names unavailable in this version.
+- WAV export of the rendered loop.
 
 Audio scheduling uses the Web Audio clock. The browser requires a user gesture to enable audio, so use **Enable audio** when opening the app. Project autosave uses IndexedDB in the current browser; export a project file to move or back it up.
 
@@ -50,12 +52,13 @@ npm run test:watch # Run Vitest in watch mode
 ## Using the app
 
 1. Open Pad Room and enable audio.
-2. Set the tempo, loop length, time signature, and grid before recording.
-3. Tap pads to play immediately. Start recording to record a pass after the count-in.
-4. Record more passes to add layers, then mute, delete, or edit hits in the Layers view.
-5. Export the project as a Pad Room project file or render the loop as a WAV.
+2. Set tempo, time signature, loop length, and grid before adding layers. Turn on the metronome if desired.
+3. Tap pads for immediate playback. Press Record to count in and begin recording loop passes. Each completed pass with hits becomes a separate overdub layer; recording continues until you stop the transport.
+4. Use Play to start or resume the transport, Stop to pause it, and Reset to return to the loop start.
+5. In Layers, select a take to inspect its timeline. Tap an empty grid cell to add a hit, click a hit to delete it, or right-click/long-press a hit to change its pad.
+6. Export the project as a Pad Room JSON file to back it up or move it to another device, or export the rendered loop as a WAV.
 
-Tempo, loop length, and grid settings are locked once the project contains layers. Start a new project or remove its layers to change them.
+Tempo, time signature, loop length, and grid settings are locked once the project contains layers. Start a new project or remove its layers to change them.
 
 ## Project structure
 
