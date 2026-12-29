@@ -66,8 +66,8 @@ Start with a small TypeScript web application:
 This provides a fast development cycle and makes it possible to test on
 desktop and mobile browsers. Test audio behavior on actual iOS and
 Android devices early. If browser audio latency and behavior are
-acceptable, investigate packaging the app with Capacitor. If not,
-reconsider the platform before investing in the full UI.
+acceptable, package the finished web app with Capacitor in Phase 8. If
+not, reconsider the platform before investing in the full UI.
 
 Keep the audio engine and musical state independent of React. Do not
 build a general-purpose framework. The initial architecture can be a
@@ -437,7 +437,68 @@ the recorded loop understandable and support a few useful corrections.
 -   Automated tests cover valid round trips and rejection of invalid or
     incompatible project data.
 
-## Phase 8 --- Mobile hardening and usability
+## Phase 8 --- Package the app with Capacitor
+
+**Goal:** Turn the completed web app into an installable Android and iOS
+app that runs locally without requiring users to set up or connect to a
+web server. Android packaging and verification can proceed now. The phase
+remains open until the iOS app can also be built and verified on a Mac.
+
+### Work
+
+-   Add Capacitor to the existing Vite application and configure the
+    Android native project. Configure the iOS native project when a Mac
+    with Xcode is available.
+-   Configure production builds so the web app and its sample assets are
+    bundled with the native app and load locally.
+-   Keep the existing IndexedDB-backed `ProjectStorage` for the saved
+    current project in the packaged app. Confirm that the saved project
+    survives closing and reopening the app. Do not add a native project
+    storage adapter unless device checks show IndexedDB is insufficient.
+-   Preserve project JSON import and export in the packaged app. Use
+    native file selection and saving or sharing as needed so users can
+    move compatible project files between supported devices. Do not add
+    a cloud transfer service.
+-   Handle native app startup and audio activation in the existing audio
+    workflow. Attempt to preserve playback through backgrounding and
+    lock, but if the platform suspends audio, stop playback cleanly and
+    leave the app in a clear state when it resumes.
+-   Document reproducible commands for building and opening each native
+    project, including the platform tooling required.
+-   Document Android debug-build installation; app store publishing is
+    out of scope.
+-   Build and install an Android debug build on the available Pixel 8 Pro
+    and Pixel 9 Pro devices. Build and install the iOS app on a
+    representative iOS device when Mac and Xcode access are available.
+-   Resolve packaging and platform integration problems that block the
+    core pad, recording, playback, or project workflows.
+
+### Exit criteria
+
+-   Android and iOS builds launch without a separately running web
+    server. Android criteria can be completed independently; Phase 8 as
+    a whole remains open until the iOS criteria are also verified.
+-   The app's UI and sample assets are available locally after
+    installation.
+-   Users can play pads, record and loop layers, and save and reopen a
+    project in the installed app.
+-   Project import and export work in the packaged app.
+-   The native build and install process is documented and repeatable.
+    For Android, this means a debug build can be installed and run on the
+    Pixel 8 Pro and Pixel 9 Pro. App store publishing is not required.
+-   Automated tests for changed behavior pass; installation and audio
+    checks on devices remain manual.
+
+### Platform requirements
+
+Building Android apps requires the Android toolchain. Building and
+signing iOS apps requires macOS and Xcode; iOS packaging and verification
+are deferred until those are available. Android verification uses an
+installable debug build. App store publishing is out of scope; sharing
+an Android build with future learners can be considered separately from
+this packaging phase.
+
+## Phase 9 --- Mobile hardening and usability
 
 **Goal:** Make the prototype reliable enough for other people to use
 without developer supervision.
@@ -452,8 +513,8 @@ without developer supervision.
 -   Check that controls are large and clear enough for quick use.
 -   Test with people who have not seen the implementation.
 -   Fix problems that interrupt the core create-and-layer workflow.
--   Decide whether browser delivery is sufficient or whether a native
-    wrapper is needed.
+-   Check the installed Capacitor app on representative iOS and Android
+    devices, in addition to checking any supported browser delivery.
 
 ### Exit criteria
 
@@ -464,7 +525,7 @@ without developer supervision.
 -   Automated tests for recoverable UI and state behavior pass; device
     lifecycle and usability checks remain manual.
 
-## Phase 9 --- Evaluate the Tech Tuesday project
+## Phase 10 --- Evaluate the Tech Tuesday project
 
 **Goal:** Use the working prototype to determine what participants can
 realistically accomplish in four two-hour sessions.
@@ -525,7 +586,7 @@ The critical path is:
 6.  Overdubbing and layer management.
 
 At the end of Phase 5, you should have the essential instrument. Phases
-6--8 make it more useful and robust. Phase 9 turns the result into a
+6--9 make it more useful and robust. Phase 10 turns the result into a
 possible youth project.
 
 Do not let the editor, persistence, or visual polish delay the first
