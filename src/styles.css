@@ -240,9 +240,8 @@ h2 { margin-bottom: 0; font-size: 1.4rem; letter-spacing: -0.035em; }
 .timeline__hit-dot { width: 13px; height: 13px; border: 2px solid #21180f; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 2px #f6a44d66; }
 .timeline__editor { display: flex; align-items: end; flex-wrap: wrap; gap: 10px; margin-top: 14px; padding: 12px; border: 1px solid #f6a44d55; border-radius: 12px; background: #111215; }
 .timeline__pad-picker { display: flex; min-width: min(220px, 100%); flex: 1; flex-direction: column; gap: 5px; color: var(--muted); font-size: 0.72rem; font-weight: 650; }
-.timeline__pad-picker select, .timeline__delete { min-height: 40px; padding: 0 11px; border: 1px solid #ffffff20; border-radius: 8px; color: #f4f1ec; background: #222328; font: inherit; }
-.timeline__delete { cursor: pointer; }
-.timeline__pad-picker select:focus-visible, .timeline__delete:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.timeline__pad-picker select { min-height: 40px; padding: 0 11px; border: 1px solid #ffffff20; border-radius: 8px; color: #f4f1ec; background: #222328; font: inherit; }
+.timeline__pad-picker select:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .timeline__footer { margin-top: 12px; }
 
 @media (max-width: 650px) {

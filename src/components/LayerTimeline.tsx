@@ -57,7 +57,15 @@ export function LayerTimeline({
 
   const handlePointerMove = (event: PointerEvent<HTMLButtonElement>) => {
     if (!pressOrigin.current) return;
-    if (Math.hypot(event.clientX - pressOrigin.current.x, event.clientY - pressOrigin.current.y) > 8) clearPress();
+    if (Math.hypot(event.clientX - pressOrigin.current.x, event.clientY - pressOrigin.current.y) > 8) {
+      suppressClick.current = true;
+      clearPress();
+    }
+  };
+
+  const cancelPointer = () => {
+    clearPress();
+    suppressClick.current = false;
   };
 
   return (
@@ -73,7 +81,7 @@ export function LayerTimeline({
         <p className="timeline__empty">Select a layer to inspect and edit its hits.</p>
       ) : (
         <>
-          <p className="timeline__hint">Tap an empty position to add a hit. Right-click or long-press a hit to change its pad or delete it.</p>
+          <p className="timeline__hint">Tap an empty position to add a hit. Click a hit to delete it; right-click or long-press to change its pad.</p>
           {padNames.length === 0 && (
             <label className="timeline__empty-pad-picker">
               <span>Start with</span>
@@ -114,7 +122,10 @@ export function LayerTimeline({
                               suppressClick.current = false;
                               return;
                             }
-                            if (hit) setSelected(hit);
+                            if (hit) {
+                              onDelete(hit.pad, hit.step);
+                              setSelected(null);
+                            }
                             else onAdd(pad, step);
                           }}
                           onContextMenu={(event) => {
@@ -131,7 +142,7 @@ export function LayerTimeline({
                           onPointerDown={(event) => beginLongPress(event, hit)}
                           onPointerMove={handlePointerMove}
                           onPointerUp={clearPress}
-                          onPointerCancel={clearPress}
+                          onPointerCancel={cancelPointer}
                         >
                           {hasHit && <span className="timeline__hit-dot" aria-hidden="true" />}
                         </button>
@@ -158,10 +169,6 @@ export function LayerTimeline({
                   {(Object.keys(samples) as SampleName[]).map((pad) => <option key={pad} value={pad}>{padLabels[pad]}</option>)}
                 </select>
               </label>
-              <button type="button" className="timeline__delete" onClick={() => {
-                onDelete(selectedEvent.pad, selectedEvent.step);
-                setSelected(null);
-              }}>Delete hit</button>
             </div>
           )}
           <p className="timeline__footer">{layer.events.length} {layer.events.length === 1 ? "hit" : "hits"} · {stepCount} grid positions</p>
