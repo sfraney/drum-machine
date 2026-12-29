@@ -33,6 +33,7 @@ export function LayerTimeline({
   useEffect(() => setSelected(null), [layer?.id]);
   const stepCount = numerator * loopBars * subdivisionsPerBeat;
   const stepsPerBar = numerator * subdivisionsPerBeat;
+  const measureIndices = Array.from({ length: loopBars }, (_, measureIndex) => measureIndex);
   const padNames = (Object.keys(samples) as SampleName[]).filter((pad) => layer?.events.some((event) => event.pad === pad));
   const visiblePads = padNames.length > 0 ? padNames : [emptyLayerPad];
   const selectedExists = selected !== null && Boolean(layer?.events.some((event) => event.pad === selected.pad && event.step === selected.step));
@@ -91,66 +92,75 @@ export function LayerTimeline({
             </label>
           )}
           <div className="timeline__scroll" role="region" aria-label={`${layer.name} event timeline`} tabIndex={0}>
-            <div className="timeline__board" style={{ "--step-count": stepCount } as CSSProperties}>
-              <div className="timeline__ruler" aria-hidden="true">
-                <span className="timeline__pad-label">Pad</span>
-                <div className="timeline__cells">
-                  {Array.from({ length: stepCount }, (_, step) => (
-                    <span className={`timeline__ruler-cell${step % stepsPerBar === 0 ? " timeline__ruler-cell--bar" : ""}${step % subdivisionsPerBeat === 0 ? " timeline__ruler-cell--beat" : ""}`} key={step}>
-                      {step % subdivisionsPerBeat === 0 ? `${Math.floor(step / stepsPerBar) + 1}.${Math.floor((step % stepsPerBar) / subdivisionsPerBeat) + 1}` : ""}
-                    </span>
-                  ))}
-                </div>
-              </div>
-              {visiblePads.map((pad) => (
-                <div className="timeline__row" key={pad}>
-                  <span className="timeline__pad-label">{padNames.length === 0 ? "First hit" : padLabels[pad]}</span>
-                  <div className="timeline__cells">
-                    {Array.from({ length: stepCount }, (_, step) => {
-                      const hasHit = layer.events.some((event) => event.pad === pad && event.step === step);
-                      const isSelected = selectedEvent?.pad === pad && selectedEvent.step === step;
-                      const hit = hasHit ? { pad, step } : null;
-                      return (
-                        <button
-                          className={`timeline__cell${step % stepsPerBar === 0 ? " timeline__cell--bar" : ""}${step % subdivisionsPerBeat === 0 ? " timeline__cell--beat" : ""}${hasHit ? " timeline__cell--hit" : ""}${isSelected ? " timeline__cell--selected" : ""}`}
-                          type="button"
-                          key={step}
-                          aria-label={hasHit ? `${padLabels[pad]}, hit at step ${step + 1}` : `Add ${padLabels[pad]} hit at step ${step + 1}`}
-                          aria-pressed={hasHit ? isSelected : undefined}
-                          onClick={() => {
-                            if (suppressClick.current) {
-                              suppressClick.current = false;
-                              return;
-                            }
-                            if (hit) {
-                              onDelete(hit.pad, hit.step);
-                              setSelected(null);
-                            }
-                            else onAdd(pad, step);
-                          }}
-                          onContextMenu={(event) => {
-                            if (!hit) return;
-                            event.preventDefault();
-                            setSelected(hit);
-                          }}
-                          onKeyDown={(event) => {
-                            if (hit && (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))) {
-                              event.preventDefault();
-                              setSelected(hit);
-                            }
-                          }}
-                          onPointerDown={(event) => beginLongPress(event, hit)}
-                          onPointerMove={handlePointerMove}
-                          onPointerUp={clearPress}
-                          onPointerCancel={cancelPointer}
-                        >
-                          {hasHit && <span className="timeline__hit-dot" aria-hidden="true" />}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
+            <div className="timeline__board">
+              {measureIndices.map((measureIndex) => {
+                const firstStep = measureIndex * stepsPerBar;
+                return (
+                  <section className="timeline__measure" key={measureIndex} style={{ "--steps-per-bar": stepsPerBar, "--measure-min-track-width": `${stepsPerBar * 16}px` } as CSSProperties} aria-labelledby={`timeline-measure-${measureIndex + 1}`}>
+                    <h3 className="timeline__measure-heading" id={`timeline-measure-${measureIndex + 1}`}>Measure {measureIndex + 1}</h3>
+                    <div className="timeline__ruler" aria-hidden="true">
+                      <span className="timeline__pad-label">Pad</span>
+                      <div className="timeline__cells">
+                        {Array.from({ length: stepsPerBar }, (_, barStep) => (
+                          <span className={`timeline__ruler-cell${barStep % subdivisionsPerBeat === 0 ? " timeline__ruler-cell--beat" : ""}${barStep === 0 ? " timeline__ruler-cell--bar" : ""}`} key={barStep}>
+                            {barStep % subdivisionsPerBeat === 0 ? Math.floor(barStep / subdivisionsPerBeat) + 1 : ""}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                    {visiblePads.map((pad) => (
+                      <div className="timeline__row" key={pad}>
+                        <span className="timeline__pad-label">{padNames.length === 0 ? "First hit" : padLabels[pad]}</span>
+                        <div className="timeline__cells">
+                          {Array.from({ length: stepsPerBar }, (_, barStep) => {
+                            const step = firstStep + barStep;
+                            const hasHit = layer.events.some((event) => event.pad === pad && event.step === step);
+                            const isSelected = selectedEvent?.pad === pad && selectedEvent.step === step;
+                            const hit = hasHit ? { pad, step } : null;
+                            return (
+                              <button
+                                className={`timeline__cell${barStep === 0 ? " timeline__cell--bar" : ""}${barStep % subdivisionsPerBeat === 0 ? " timeline__cell--beat" : ""}${hasHit ? " timeline__cell--hit" : ""}${isSelected ? " timeline__cell--selected" : ""}`}
+                                type="button"
+                                key={step}
+                                aria-label={hasHit ? `${padLabels[pad]}, hit at step ${step + 1}` : `Add ${padLabels[pad]} hit at step ${step + 1}`}
+                                aria-pressed={hasHit ? isSelected : undefined}
+                                onClick={() => {
+                                  if (suppressClick.current) {
+                                    suppressClick.current = false;
+                                    return;
+                                  }
+                                  if (hit) {
+                                    onDelete(hit.pad, hit.step);
+                                    setSelected(null);
+                                  }
+                                  else onAdd(pad, step);
+                                }}
+                                onContextMenu={(event) => {
+                                  if (!hit) return;
+                                  event.preventDefault();
+                                  setSelected(hit);
+                                }}
+                                onKeyDown={(event) => {
+                                  if (hit && (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))) {
+                                    event.preventDefault();
+                                    setSelected(hit);
+                                  }
+                                }}
+                                onPointerDown={(event) => beginLongPress(event, hit)}
+                                onPointerMove={handlePointerMove}
+                                onPointerUp={clearPress}
+                                onPointerCancel={cancelPointer}
+                              >
+                                {hasHit && <span className="timeline__hit-dot" aria-hidden="true" />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </section>
+                );
+              })}
             </div>
           </div>
           {selectedEvent && (

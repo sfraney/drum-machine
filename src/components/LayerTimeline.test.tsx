@@ -10,15 +10,15 @@ const layer: PerformanceLayer = {
   events: [{ pad: "kick", step: 1, positionSeconds: 0.125, unquantizedPositionSeconds: 0.14 }],
 };
 
-function renderTimeline() {
+function renderTimeline(testLayer = layer, loopBars = 1) {
   const onAdd = vi.fn();
   const onDelete = vi.fn();
   const onRecharacterize = vi.fn();
   render(
     <LayerTimeline
-      layer={layer}
+      layer={testLayer}
       numerator={4}
-      loopBars={1}
+      loopBars={loopBars}
       subdivisionsPerBeat={4}
       onAdd={onAdd}
       onDelete={onDelete}
@@ -34,6 +34,22 @@ afterEach(() => {
 });
 
 describe("LayerTimeline hit editing", () => {
+  it("stacks measures vertically and keeps edits on loop-wide step indices", () => {
+    const multiMeasureLayer: PerformanceLayer = {
+      ...layer,
+      events: [{ pad: "kick", step: 17, positionSeconds: 2.125, unquantizedPositionSeconds: 2.14 }],
+    };
+    const { onAdd, onDelete } = renderTimeline(multiMeasureLayer, 2);
+
+    expect(screen.getByRole("heading", { name: "Measure 1" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Measure 2" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Kick, hit at step 18" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add Kick hit at step 19" }));
+
+    expect(onDelete).toHaveBeenCalledWith("kick", 17);
+    expect(onAdd).toHaveBeenCalledWith("kick", 18);
+  });
+
   it("deletes a hit on click and adds a hit when an empty cell is clicked", () => {
     const { onAdd, onDelete } = renderTimeline();
 
