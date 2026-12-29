@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Pad Room</string>
+    <string name="title_activity_main">Pad Room</string>
+    <string name="package_name">app.padroom.drum</string>
+    <string name="custom_url_scheme">app.padroom.drum</string>
+</resources>

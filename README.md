@@ -25,6 +25,18 @@ npm run dev
 
 Vite prints a local URL after startup. The development server binds to all interfaces, which can also make it reachable from a phone on the same network.
 
+## Build the Android app
+
+Requirements: Android Studio with a compatible JDK and Android SDK. Install the Android SDK Platform and Build Tools suggested by Android Studio. To install the app directly on a Pixel, also enable USB debugging and use Android Platform Tools (`adb`).
+
+```sh
+npm ci
+npm run android:sync
+npm run android:open
+```
+
+`android:sync` creates the production web build and copies it into the Capacitor Android project. `android:open` opens that project in Android Studio, where the debug app can be built and run on a connected device. The generated debug APK is at `android/app/build/outputs/apk/debug/app-debug.apk`. The installed app includes the UI and drum samples and does not need the Vite development server.
+
 ## Available commands
 
 ```sh
@@ -54,4 +66,4 @@ Tempo, loop length, and grid settings are locked once the project contains layer
 
 ## Current status
 
-This is an actively developed prototype. The repository includes the core performance and looping workflow, layer editing, local project persistence, project import/export, and WAV export. Mobile browser audio behavior and latency should still be checked on the target devices; packaging with Capacitor is described as a later phase in the project plan.
+This is an actively developed prototype. The repository includes the core performance and looping workflow, layer editing, local project persistence, project import/export, and WAV export. The Capacitor Android project is scaffolded; building and checking it on the Pixel devices remains to be done. Mobile browser audio behavior and latency should still be checked on target devices.
