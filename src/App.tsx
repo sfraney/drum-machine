@@ -19,6 +19,7 @@ import {
   type ProjectDocument,
 } from "./audio/Project";
 import { downloadProjectFile, readProjectFile } from "./audio/ProjectFiles";
+import { downloadWav } from "./audio/WavExport";
 import { samples } from "./audio/samples";
 import { padLabels } from "./components/DrumPadGrid";
 
@@ -71,6 +72,8 @@ export default function App({ projectStorage }: AppProps = {}) {
   const [replacements, setReplacements] = useState<Record<string, SampleName>>({});
   const [importError, setImportError] = useState("");
   const [exportedCurrentProject, setExportedCurrentProject] = useState(false);
+  const [wavExporting, setWavExporting] = useState(false);
+  const [wavNotice, setWavNotice] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
   const tabButtons = useRef<Array<HTMLButtonElement | null>>([]);
   const saveSequence = useRef(0);
@@ -234,6 +237,22 @@ export default function App({ projectStorage }: AppProps = {}) {
     }
   };
 
+  const exportLoopWav = async () => {
+    if (wavExporting || layerState.layers.length === 0) return;
+    setWavExporting(true);
+    setWavNotice("Rendering WAV…");
+    try {
+      const { loopSeconds } = getDurations(transportState.config);
+      const wav = await engine.renderLoopWav(layerState.layers, loopSeconds);
+      downloadWav(wav, `pad-room-${transportState.config.tempo}bpm.wav`);
+      setWavNotice("WAV exported");
+    } catch (error) {
+      setWavNotice(error instanceof Error ? `WAV export failed: ${error.message}` : "WAV export failed.");
+    } finally {
+      setWavExporting(false);
+    }
+  };
+
   const stageProjectFile = async (file: File) => {
     setImportError("");
     setReplacements({});
@@ -335,6 +354,9 @@ export default function App({ projectStorage }: AppProps = {}) {
         <section className="project-tools" aria-label="Project files">
           <div className="project-tools__actions">
             <button type="button" onClick={exportCurrentProject} disabled={!projectReady}>Export project</button>
+            <button type="button" onClick={() => void exportLoopWav()} disabled={!projectReady || status !== "ready" || layerState.layers.length === 0 || wavExporting}>
+              {wavExporting ? "Rendering WAV…" : "Export WAV"}
+            </button>
             <button type="button" onClick={() => fileInput.current?.click()} disabled={!projectReady}>Import project</button>
             <input
               ref={fileInput}
@@ -350,6 +372,7 @@ export default function App({ projectStorage }: AppProps = {}) {
             />
           </div>
           <p className="project-tools__status" role="status" aria-live="polite">{projectNotice}</p>
+          {wavNotice && <p className="project-tools__status" role="status" aria-live="polite">{wavNotice}</p>}
           {projectError && (
             <div className="project-tools__error" role="alert">
               <span>{projectError}</span>

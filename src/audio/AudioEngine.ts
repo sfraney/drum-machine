@@ -1,4 +1,6 @@
 import { SampleLoader, type LoadedSamples } from "./SampleLoader";
+import type { PerformanceLayer } from "./LayerManager";
+import { renderLoopWav } from "./WavExport";
 import type { SampleName } from "./samples";
 
 export class AudioEngine {
@@ -11,6 +13,11 @@ export class AudioEngine {
 
   get currentTime(): number {
     return this.context?.currentTime ?? 0;
+  }
+
+  async renderLoopWav(layers: PerformanceLayer[], durationSeconds: number): Promise<Blob> {
+    if (!this.buffers) throw new Error("Enable audio and wait for samples to load before exporting.");
+    return renderLoopWav(layers, this.buffers, durationSeconds);
   }
 
   initialize(): Promise<void> {
