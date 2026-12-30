@@ -1,5 +1,5 @@
-import type { SampleName } from "./types";
-import type { RecordedEvent } from "./Recorder";
+import type { SampleName } from "./types.js";
+import type { RecordedEvent } from "./Recorder.js";
 
 export type PerformanceLayer = {
   id: string;

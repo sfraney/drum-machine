@@ -1,5 +1,5 @@
-import type { PadDefinition } from "../index";
-import type { SampleName } from "./types";
+import type { PadDefinition } from "../index.js";
+import type { SampleName } from "./types.js";
 
 export type LoadedSamples = Record<SampleName, AudioBuffer>;
 

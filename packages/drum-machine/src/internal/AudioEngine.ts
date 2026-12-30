@@ -1,6 +1,6 @@
-import type { PadDefinition } from "../index";
-import { SampleLoader, type LoadedSamples } from "./SampleLoader";
-import type { SampleName } from "./types";
+import type { PadDefinition } from "../index.js";
+import { SampleLoader, type LoadedSamples } from "./SampleLoader.js";
+import type { SampleName } from "./types.js";
 
 export class AudioEngine {
   private context: AudioContext | null = null;

@@ -1,4 +1,4 @@
-import type { PadDefinition } from "../index";
+import type { PadDefinition } from "../index.js";
 
 /** Validate and freeze consumer-provided pad definitions without changing their literal ID types. */
 export function definePadCatalog<const Pads extends readonly PadDefinition[]>(pads: Pads): Pads {

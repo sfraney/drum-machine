@@ -6,20 +6,20 @@ import type {
   PadIdOf,
   ProjectDocument,
   RecordedEvent as PublicRecordedEvent,
-} from "../index";
-import { AudioEngine } from "./AudioEngine";
-import { LayerManager } from "./LayerManager";
-import { LoopScheduler } from "./LoopScheduler";
+} from "../index.js";
+import { AudioEngine } from "./AudioEngine.js";
+import { LayerManager } from "./LayerManager.js";
+import { LoopScheduler } from "./LoopScheduler.js";
 import {
   createProjectDocument,
   getUnavailableSampleNames,
   toRuntimeProject,
   validateProjectDocument,
-} from "./Project";
-import { Recorder } from "./Recorder";
-import { Transport, type TransportConfig } from "./Transport";
-import type { SampleName } from "./types";
-import { definePadCatalog } from "./PadCatalog";
+} from "./Project.js";
+import { Recorder } from "./Recorder.js";
+import { Transport, type TransportConfig } from "./Transport.js";
+import type { SampleName } from "./types.js";
+import { definePadCatalog } from "./PadCatalog.js";
 
 export function createDrumMachine<const Pads extends readonly PadDefinition[]>(
   options: DrumMachineOptions<Pads>,

@@ -1,4 +1,4 @@
-import type { ProjectDocument, ProjectStorage } from "../index";
+import type { ProjectDocument, ProjectStorage } from "../index.js";
 
 export class MemoryProjectStorage implements ProjectStorage {
   constructor(private project: unknown | null = null) {}

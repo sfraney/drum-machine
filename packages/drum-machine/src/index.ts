@@ -157,8 +157,8 @@ import {
   parseProjectText as parseInternalProjectText,
   replaceUnavailableSampleNames as replaceInternalUnavailableSampleNames,
   validateProjectDocument as validateInternalProjectDocument,
-} from "./internal/Project";
-import type { PerformanceLayer as RuntimeLayer } from "./internal/LayerManager";
+} from "./internal/Project.js";
+import type { PerformanceLayer as RuntimeLayer } from "./internal/LayerManager.js";
 
 export function createProjectDocument<Id extends string>(
   config: TransportConfig,
@@ -196,10 +196,10 @@ export function serializeProject<Id extends string>(project: ProjectDocument<Id>
   return `${JSON.stringify(project, null, 2)}\n`;
 }
 
-export { quantizePosition } from "./internal/Quantizer";
-export { defaultTransportConfig, getDurations } from "./internal/Transport";
-export { renderProjectWav } from "./internal/WavExport";
-export { IndexedDbProjectStorage, MemoryProjectStorage } from "./internal/ProjectStorage";
-export { createDrumMachine } from "./internal/DrumMachineImpl";
-export { definePadCatalog } from "./internal/PadCatalog";
-export { projectFormat, projectVersion } from "./internal/Project";
+export { quantizePosition } from "./internal/Quantizer.js";
+export { defaultTransportConfig, getDurations } from "./internal/Transport.js";
+export { renderProjectWav } from "./internal/WavExport.js";
+export { IndexedDbProjectStorage, MemoryProjectStorage } from "./internal/ProjectStorage.js";
+export { createDrumMachine } from "./internal/DrumMachineImpl.js";
+export { definePadCatalog } from "./internal/PadCatalog.js";
+export { projectFormat, projectVersion } from "./internal/Project.js";

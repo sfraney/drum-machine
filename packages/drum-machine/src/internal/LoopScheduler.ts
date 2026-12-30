@@ -1,6 +1,6 @@
-import type { SampleName } from "./types";
-import type { PerformanceLayer } from "./LayerManager";
-import type { Transport, TransportSnapshot } from "./Transport";
+import type { SampleName } from "./types.js";
+import type { PerformanceLayer } from "./LayerManager.js";
+import type { Transport, TransportSnapshot } from "./Transport.js";
 
 export type LoopSchedulerAudio = {
   readonly currentTime: number;

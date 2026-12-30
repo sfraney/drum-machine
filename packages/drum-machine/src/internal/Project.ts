@@ -1,9 +1,9 @@
-import type { PerformanceLayer } from "./LayerManager";
-import type { RecordedEvent } from "./Recorder";
-import type { GridSubdivision } from "./Quantizer";
-import { getDurations, type TransportConfig } from "./Transport";
-import type { SampleName } from "./types";
-import type { ProjectDocument, ProjectEvent, ProjectLayer } from "../index";
+import type { PerformanceLayer } from "./LayerManager.js";
+import type { RecordedEvent } from "./Recorder.js";
+import type { GridSubdivision } from "./Quantizer.js";
+import { getDurations, type TransportConfig } from "./Transport.js";
+import type { SampleName } from "./types.js";
+import type { ProjectDocument, ProjectEvent, ProjectLayer } from "../index.js";
 
 export const projectFormat = "pad-room-project";
 export const projectVersion = 1;

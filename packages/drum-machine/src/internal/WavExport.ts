@@ -1,7 +1,7 @@
-import type { ProjectWavOptions } from "../index";
-import { validateProjectDocument } from "./Project";
-import { getDurations } from "./Transport";
-import { SampleLoader } from "./SampleLoader";
+import type { ProjectWavOptions } from "../index.js";
+import { validateProjectDocument } from "./Project.js";
+import { getDurations } from "./Transport.js";
+import { SampleLoader } from "./SampleLoader.js";
 
 export async function renderProjectWav({ project: inputProject, pads, sampleRate = 44100 }: ProjectWavOptions): Promise<Blob> {
   const project = validateProjectDocument(inputProject) as ProjectWavOptions["project"];

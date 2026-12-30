@@ -1,5 +1,5 @@
-import type { SampleName } from "./types";
-import { quantizePosition, type GridSubdivision } from "./Quantizer";
+import type { SampleName } from "./types.js";
+import { quantizePosition, type GridSubdivision } from "./Quantizer.js";
 
 export type RecordedEvent = {
   pad: SampleName;
