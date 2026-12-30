@@ -3,18 +3,27 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "tsc --noEmit && vite build",
+    "predev": "npm run build:library",
+    "build:library": "npm run build --workspace @pad-room/drum-machine",
+    "build:library:watch": "tsc -p packages/drum-machine/tsconfig.json --watch",
+    "build": "npm run build:library && tsc --noEmit && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "android:sync": "npm run build && cap sync android",
     "android:open": "cap open android",
+    "pretest": "npm run build:library",
+    "pretest:watch": "npm run build:library",
     "test": "vitest run",
     "test:watch": "vitest"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.1",
     "@capacitor/core": "^9.2.1",
+    "@pad-room/drum-machine": "*",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

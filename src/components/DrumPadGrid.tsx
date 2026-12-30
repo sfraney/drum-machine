@@ -1,3 +1,4 @@
+import { definePadCatalog } from "@pad-room/drum-machine";
 import { samples, type SampleName } from "../audio/samples";
 import { DrumPad } from "./DrumPad";
 
@@ -19,14 +20,20 @@ export const padLabels: Record<SampleName, string> = {
   snare: "Snare",
 };
 
+const padCatalog = definePadCatalog((Object.keys(samples) as SampleName[]).map((id) => ({
+  id,
+  label: padLabels[id],
+  sample: { url: samples[id] },
+})));
+
 export function DrumPadGrid({ disabled = false, onPlay }: DrumPadGridProps) {
   return (
     <div className="pad-grid" role="group" aria-label="Drum pads">
-      {(Object.keys(samples) as SampleName[]).map((name) => (
+      {padCatalog.map(({ id, label }) => (
         <DrumPad
-          key={name}
-          name={name}
-          label={padLabels[name]}
+          key={id}
+          name={id}
+          label={label}
           disabled={disabled}
           onPlay={onPlay}
         />

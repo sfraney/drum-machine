@@ -1,3 +1,5 @@
+import type { PadId } from "@pad-room/drum-machine";
+
 const sampleBasePath = `${import.meta.env.BASE_URL}samples/electronic/`;
 
 export const samples = {
@@ -13,4 +15,4 @@ export const samples = {
   snare: `${sampleBasePath}snare.wav`,
 } as const;
 
-export type SampleName = keyof typeof samples;
+export type SampleName = PadId<keyof typeof samples>;
