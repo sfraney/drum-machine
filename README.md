@@ -70,7 +70,7 @@ Run `npm ci` at the repository root to install both npm workspaces from the shar
 - `apps/pad-room/` contains the React app, Capacitor Android project, and bundled samples. Sample names and paths are centralized in `apps/pad-room/src/audio/samples.ts`.
 - `apps/student-template/` is reserved for the student starter.
 - `packages/drum-machine/` contains the shared audio engine, transport, recording and looping logic, persistence, and WAV rendering. See the [library API guide](packages/drum-machine/README.md).
-- `docs/` contains the [product roadmap](docs/drum-machine-project-plan.md) and [library extraction design](docs/library-extraction-design.md).
+- `docs/` contains the [product roadmap](docs/drum-machine-project-plan.md) and [Tech Tuesday curriculum brief](docs/tech-tuesday-curriculum.md).
 
 ## Current status
 

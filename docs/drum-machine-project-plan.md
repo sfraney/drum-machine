@@ -530,6 +530,9 @@ without developer supervision.
 **Goal:** Use the working prototype to determine what participants can
 realistically accomplish in four two-hour sessions.
 
+The [Tech Tuesday curriculum brief](tech-tuesday-curriculum.md) records the
+intended audience, starter scope, and candidate milestones.
+
 This phase is deliberately after the prototype. Do not design the
 curriculum around assumptions about what will be easy until you have
 built and used the app yourself.

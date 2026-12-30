@@ -134,7 +134,7 @@ const typedProject: ProjectDocument<"kick" | "snare"> = machine.getProject();
 void typedProject;
 ```
 
-`replaceProject()` validates the document and rejects references to pads that are not configured. Validate or resolve unavailable IDs before applying an imported project. Malformed documents and unsupported versions throw descriptive errors. The serialized project stores stable pad IDs, not labels or sample URLs.
+`replaceProject()` validates the document and checks for unavailable pad IDs before changing the current project. Malformed documents, unsupported versions, and references to unavailable pads throw descriptive errors. Validate or resolve unavailable IDs before applying an imported project. The serialized project stores stable pad IDs, not labels or sample URLs.
 
 Storage is a separate service from the `DrumMachine` facade. The application decides when to load and save and handles storage errors:
 
