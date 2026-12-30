@@ -105,7 +105,7 @@ Do not publish the package. Local workspace consumption is sufficient.
 
 ## Phase 3: Extract functionality incrementally
 
-Move functionality into the library in logical groups.
+Move functionality into the library in logical groups. Extract functionality in dependency order, but don't let dependency order dictate the public API.
 
 Suggested order:
 
@@ -126,7 +126,7 @@ For each group:
 - Move or add relevant tests.
 - Expose only the necessary public API.
 - Update the Pad Room application to consume that API.
-- Run the relevant tests and build.
+- Run the relevant tests and build. The application should continue working after every extraction increment.
 
 Avoid maintaining duplicate implementations in the application and library.
 
