@@ -1,5 +1,7 @@
 # Drum Machine Library Extraction: Phase 1 Design
 
+> **Implementation status:** Phases 2 and 3 have established the workspace package and completed the extraction. The implemented API, consumer examples, and behavior contracts are documented in [`packages/drum-machine/README.md`](../packages/drum-machine/README.md). This document remains the original architecture audit and records the rationale for the boundary.
+
 ## Scope and current state
 
 This is an audit and design for extracting the existing Pad Room implementation into `packages/drum-machine`. It does not change application behavior or move source files.
@@ -212,7 +214,7 @@ Preserve the current pass model. `startRecording()` starts transport with a coun
 
 The package targets reusable web applications and Capacitor WebViews, not arbitrary JavaScript runtimes. `AudioContext`, `OfflineAudioContext`, `fetch`, and IndexedDB can remain direct browser dependencies. The configurable sample definitions and small project storage contract are genuine consumer-specific seams. Browser file picking/downloading remains outside the package. The root package entry re-exports supported API only; Pad Room must not import package internals.
 
-This facade is a design proposal, not a claim that these public names already exist. During extraction, signatures can be adjusted while retaining the listed contracts and existing behavior.
+The facade and service boundaries above were implemented during Phases 2 and 3. Refer to the package README for the current exported names and concrete usage examples; the README is authoritative if a proposed name in this original audit differs from the implemented API.
 
 ### Curriculum milestone 1 from an independent application
 

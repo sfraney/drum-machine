@@ -107,7 +107,7 @@ export type DrumMachineOptions<Pads extends readonly PadDefinition[]> = Readonly
   subdivisionsPerBeat?: 4 | 8;
 }>;
 
-/** Browser-independent contract implemented by the public DrumMachine facade. */
+/** Application-facing facade implemented by the browser audio engine. */
 export interface DrumMachine<Id extends string = string> {
   initialize(): Promise<void>;
   playPad(padId: PadId<Id>, options?: Readonly<{ velocity?: number }>): void;
