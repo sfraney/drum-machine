@@ -2,7 +2,7 @@
 
 ## Project
 
-This repository is a prototype for a mobile-friendly, live drum performance and looping app. Read `drum-machine-project-plan.md` for the product goals, phased roadmap, and acceptance criteria.
+This repository is a prototype for a mobile-friendly, live drum performance and looping app. Read `docs/drum-machine-project-plan.md` for the product goals, phased roadmap, and acceptance criteria.
 
 ## Product priorities
 
@@ -17,14 +17,14 @@ This repository is a prototype for a mobile-friendly, live drum performance and 
 - Keep audio and musical state independent of React UI state where practical.
 - Use the Web Audio clock for musical scheduling. Do not use ordinary JavaScript timers to trigger scheduled musical events.
 - Support touch and overlapping/repeated pad hits; account for mobile browser audio activation and lifecycle behavior.
-- Keep sample paths and pad identifiers centralized and consistent with files under `public/samples/`.
+- Keep sample paths and pad identifiers centralized and consistent with files under `apps/pad-room/public/samples/`.
 
 ## Working practices
 
 - Follow the project plan's phases and exit criteria; avoid implementing later-phase features before the core audio workflow is working.
 - Preserve the existing sample assets. Do not fetch or replace recordings without a clear request.
 - Prefer small, focused changes that keep the prototype runnable and easy to inspect.
-- No test or build commands are defined yet. Check the repository's current scripts before proposing or running validation.
+- Install dependencies from the repository root with `npm ci`. Run `npm test` and `npm run build` from the root to validate the workspaces.
 
 ## User Input
 - Always use the `request_user_input` tool when asking clarifying questions before writing a plan.

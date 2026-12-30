@@ -1,6 +1,6 @@
 # Drum Machine Library Extraction: Phase 1 Design
 
-> **Implementation status:** Phases 2 and 3 have established the workspace package and completed the extraction. The implemented API, consumer examples, and behavior contracts are documented in [`packages/drum-machine/README.md`](../packages/drum-machine/README.md). This document remains the original architecture audit and records the rationale for the boundary.
+> **Implementation status:** Phases 2 and 3 established the workspace package and completed the extraction. Pad Room now lives in `apps/pad-room/`. The root-app paths below describe the repository at the time of the original architecture audit. The implemented API, consumer examples, and behavior contracts are documented in the [library API guide](../packages/drum-machine/README.md).
 
 ## Scope and current state
 

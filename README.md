@@ -37,16 +37,19 @@ npm run android:sync
 npm run android:open
 ```
 
-`android:sync` creates the production web build and copies it into the Capacitor Android project. `android:open` opens that project in Android Studio, where the debug app can be built and run on a connected device. The generated debug APK is at `android/app/build/outputs/apk/debug/app-debug.apk`. The installed app includes the UI and drum samples and does not need the Vite development server.
+`android:sync` creates the production web build and copies it into the Capacitor Android project. `android:open` opens that project in Android Studio, where the debug app can be built and run on a connected device. To build from the command line, run `./gradlew assembleDebug` from `apps/pad-room/android`. The generated debug APK is at `apps/pad-room/android/app/build/outputs/apk/debug/app-debug.apk`. The installed app includes the UI and drum samples and does not need the Vite development server.
 
 ## Available commands
 
 ```sh
 npm run dev       # Start the Vite development server
-npm run build     # Type-check and create a production build in dist/
+npm run build     # Type-check and build Pad Room into apps/pad-room/dist/
 npm run preview   # Serve the production build locally
-npm test          # Run the Vitest suite once
+npm test          # Check consumer types and run both Vitest suites
 npm run test:watch # Run Vitest in watch mode
+npm run build:library       # Build the library into packages/drum-machine/dist/
+npm run build:library:watch # Rebuild the library when its source changes
+npm run test:consumer-types # Type-check the library's consumer fixture
 ```
 
 ## Using the app
@@ -62,10 +65,12 @@ Tempo, time signature, loop length, and grid settings are locked once the projec
 
 ## Project structure
 
-- `src/audio/` contains the audio engine, transport, recorder, quantizer, loop scheduler, layer manager, persistence, and export code.
-- `src/components/` contains the pad grid, layer controls, and timeline UI.
-- `public/samples/electronic/` contains the bundled drum samples. Sample names and paths are centralized in `src/audio/samples.ts`.
-- `drum-machine-project-plan.md` describes the product goals and development phases.
+Run `npm ci` at the repository root to install both npm workspaces from the shared lockfile.
+
+- `apps/pad-room/` contains the React app, Capacitor Android project, and bundled samples. Sample names and paths are centralized in `apps/pad-room/src/audio/samples.ts`.
+- `apps/student-template/` is reserved for the student starter.
+- `packages/drum-machine/` contains the shared audio engine, transport, recording and looping logic, persistence, and WAV rendering. See the [library API guide](packages/drum-machine/README.md).
+- `docs/` contains the [product roadmap](docs/drum-machine-project-plan.md) and [library extraction design](docs/library-extraction-design.md).
 
 ## Current status
 
