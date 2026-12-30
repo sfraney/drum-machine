@@ -1,9 +1,4 @@
-import type { ProjectDocument } from "./Project";
-
-export interface ProjectStorage {
-  loadCurrent(): Promise<unknown | null>;
-  saveCurrent(project: ProjectDocument): Promise<void>;
-}
+import type { ProjectDocument, ProjectStorage } from "../index";
 
 export class MemoryProjectStorage implements ProjectStorage {
   constructor(private project: unknown | null = null) {}
@@ -17,14 +12,16 @@ export class MemoryProjectStorage implements ProjectStorage {
   }
 }
 
-const databaseName = "pad-room-projects";
 const storeName = "projects";
 const currentProjectKey = "current";
 
 export class IndexedDbProjectStorage implements ProjectStorage {
   private databasePromise: Promise<IDBDatabase> | null = null;
 
-  constructor(private readonly factory?: IDBFactory) {}
+  constructor(
+    private readonly factory?: IDBFactory,
+    private readonly databaseName = "drum-machine-projects",
+  ) {}
 
   async loadCurrent(): Promise<unknown | null> {
     const database = await this.openDatabase();
@@ -53,7 +50,7 @@ export class IndexedDbProjectStorage implements ProjectStorage {
     const factory = this.factory ?? globalThis.indexedDB;
     if (!factory) return Promise.reject(new Error("This browser does not support local project storage."));
     const opening: Promise<IDBDatabase> = new Promise((resolve, reject) => {
-      const request = factory.open(databaseName, 1);
+      const request = factory.open(this.databaseName, 1);
       request.onupgradeneeded = () => {
         if (!request.result.objectStoreNames.contains(storeName)) {
           request.result.createObjectStore(storeName, { keyPath: "key" });

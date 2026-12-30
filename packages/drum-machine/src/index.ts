@@ -15,28 +15,15 @@ export type PadDefinition<Id extends string = string> = Readonly<{
 
 export type PadIdOf<Pads extends readonly PadDefinition[]> = Pads[number]["id"];
 
-/** Validate and freeze consumer-provided pad definitions without changing their literal ID types. */
-export function definePadCatalog<const Pads extends readonly PadDefinition[]>(pads: Pads): Pads {
-  const ids = new Set<string>();
-  const copy = pads.map((pad) => {
-    if (pad.id.length === 0 || ids.has(pad.id)) {
-      throw new Error(`Pad IDs must be non-empty and unique: ${pad.id}`);
-    }
-    if (pad.label.trim().length === 0) {
-      throw new Error(`Pad ${pad.id} must have a non-empty label.`);
-    }
-    if (pad.sample.url.trim().length === 0) {
-      throw new Error(`Pad ${pad.id} must have a sample URL.`);
-    }
-    ids.add(pad.id);
-    return Object.freeze({ ...pad, sample: Object.freeze({ ...pad.sample }) });
-  });
-  return Object.freeze(copy) as unknown as Pads;
-}
-
 export type AudioStatus = "idle" | "loading" | "ready" | "error";
 export type TransportPhase = "stopped" | "count-in" | "playing" | "paused";
 export type RecordingPhase = "idle" | "count-in" | "recording" | "cancelled";
+export type GridSubdivision = 4 | 8;
+
+export type QuantizedPosition = Readonly<{
+  step: number;
+  unquantizedPositionSeconds: number;
+}>;
 
 export type TransportConfig = Readonly<{
   tempo: number;
@@ -104,6 +91,14 @@ export type DrumMachineSnapshot<Id extends string = string> = Readonly<{
   }>;
   layers: readonly PerformanceLayer<Id>[];
   selectedLayerId: string | null;
+  subdivisionsPerBeat: GridSubdivision;
+}>;
+
+export type TransportSnapshot = DrumMachineSnapshot["transport"];
+export type RecordingSnapshot = DrumMachineSnapshot["recording"];
+export type LayerSnapshot<Id extends string = string> = Readonly<{
+  layers: readonly PerformanceLayer<Id>[];
+  selectedId: string | null;
 }>;
 
 export type DrumMachineOptions<Pads extends readonly PadDefinition[]> = Readonly<{
@@ -119,6 +114,7 @@ export interface DrumMachine<Id extends string = string> {
   getSnapshot(): DrumMachineSnapshot<Id>;
   subscribe(listener: (snapshot: DrumMachineSnapshot<Id>) => void): () => void;
   setTransportConfig(update: Partial<TransportConfig>): void;
+  setSubdivisionsPerBeat(subdivisionsPerBeat: GridSubdivision): void;
   setMetronomeEnabled(enabled: boolean): void;
   start(): void;
   startRecording(): void;
@@ -154,3 +150,56 @@ export type ProjectWavOptions<Id extends string = string> = Readonly<{
 export interface RenderProjectWav {
   <Id extends string>(options: ProjectWavOptions<Id>): Promise<Blob>;
 }
+
+import {
+  createProjectDocument as createInternalProjectDocument,
+  getUnavailableSampleNames as getInternalUnavailableSampleNames,
+  parseProjectText as parseInternalProjectText,
+  replaceUnavailableSampleNames as replaceInternalUnavailableSampleNames,
+  validateProjectDocument as validateInternalProjectDocument,
+} from "./internal/Project";
+import type { PerformanceLayer as RuntimeLayer } from "./internal/LayerManager";
+
+export function createProjectDocument<Id extends string>(
+  config: TransportConfig,
+  subdivisionsPerBeat: GridSubdivision,
+  layers: readonly PerformanceLayer<Id>[],
+): ProjectDocument<Id> {
+  return createInternalProjectDocument(config, subdivisionsPerBeat, layers as readonly RuntimeLayer[]) as ProjectDocument<Id>;
+}
+
+export function validateProjectDocument<Id extends string = string>(input: unknown): ProjectDocument<Id> {
+  return validateInternalProjectDocument(input) as ProjectDocument<Id>;
+}
+
+export function getUnavailableSampleNames<Id extends string>(
+  project: ProjectDocument<Id>,
+  availablePadIds: readonly Id[],
+): string[] {
+  return getInternalUnavailableSampleNames(project, availablePadIds);
+}
+
+export function replaceUnavailableSampleNames<Id extends string>(
+  project: ProjectDocument<Id>,
+  replacements: Readonly<Record<string, Id>>,
+  availablePadIds: readonly Id[],
+): ProjectDocument<Id> {
+  return replaceInternalUnavailableSampleNames(project, { ...replacements }, availablePadIds) as ProjectDocument<Id>;
+}
+
+export function parseProjectText<Id extends string = string>(text: string): ProjectDocument<Id> {
+  return parseInternalProjectText(text) as ProjectDocument<Id>;
+}
+
+export function serializeProject<Id extends string>(project: ProjectDocument<Id>): string {
+  validateInternalProjectDocument(project);
+  return `${JSON.stringify(project, null, 2)}\n`;
+}
+
+export { quantizePosition } from "./internal/Quantizer";
+export { defaultTransportConfig, getDurations } from "./internal/Transport";
+export { renderProjectWav } from "./internal/WavExport";
+export { IndexedDbProjectStorage, MemoryProjectStorage } from "./internal/ProjectStorage";
+export { createDrumMachine } from "./internal/DrumMachineImpl";
+export { definePadCatalog } from "./internal/PadCatalog";
+export { projectFormat, projectVersion } from "./internal/Project";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Recorder } from "./Recorder";
+import { Recorder } from "../../src/internal/Recorder";
 
 function start(recorder: Recorder, overrides: Partial<Parameters<Recorder["start"]>[0]> = {}) {
   recorder.start({

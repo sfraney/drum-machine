@@ -1,5 +1,5 @@
 import { describe, expect, expectTypeOf, it } from "vitest";
-import { definePadCatalog } from "@pad-room/drum-machine";
+import { createDrumMachine, definePadCatalog } from "@pad-room/drum-machine";
 import type {
   CreateDrumMachine,
   DrumMachine,
@@ -53,6 +53,9 @@ describe("drum-machine public API types", () => {
     const catalog = definePadCatalog(pads);
     expectTypeOf<typeof catalog[number]["id"]>().toEqualTypeOf<ConsumerPadId>();
     expect(catalog.map((pad) => pad.id)).toEqual(["kick", "snare"]);
+    const machine = createDrumMachine({ pads: catalog });
+    expectTypeOf<Parameters<typeof machine.playPad>[0]>().toEqualTypeOf<ConsumerPadId>();
+    machine.dispose();
   });
 
   it("rejects duplicate IDs and incomplete definitions", () => {

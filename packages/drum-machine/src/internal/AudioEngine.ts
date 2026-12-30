@@ -1,23 +1,21 @@
+import type { PadDefinition } from "../index";
 import { SampleLoader, type LoadedSamples } from "./SampleLoader";
-import type { PerformanceLayer } from "./LayerManager";
-import { renderLoopWav } from "./WavExport";
-import type { SampleName } from "./samples";
+import type { SampleName } from "./types";
 
 export class AudioEngine {
   private context: AudioContext | null = null;
   private buffers: LoadedSamples | null = null;
   private initialization: Promise<void> | null = null;
-  private readonly loader = new SampleLoader();
+  private readonly loader: SampleLoader;
   private readonly scheduledClicks = new Map<OscillatorNode, number>();
   private readonly scheduledSamples = new Map<AudioBufferSourceNode, { time: number; groupId?: string }>();
 
-  get currentTime(): number {
-    return this.context?.currentTime ?? 0;
+  constructor(pads: readonly PadDefinition[]) {
+    this.loader = new SampleLoader(pads);
   }
 
-  async renderLoopWav(layers: PerformanceLayer[], durationSeconds: number): Promise<Blob> {
-    if (!this.buffers) throw new Error("Enable audio and wait for samples to load before exporting.");
-    return renderLoopWav(layers, this.buffers, durationSeconds);
+  get currentTime(): number {
+    return this.context?.currentTime ?? 0;
   }
 
   initialize(): Promise<void> {

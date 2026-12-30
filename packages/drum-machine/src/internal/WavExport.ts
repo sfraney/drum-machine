@@ -1,26 +1,37 @@
-import type { PerformanceLayer } from "./LayerManager";
-import type { LoadedSamples } from "./SampleLoader";
+import type { ProjectWavOptions } from "../index";
+import { validateProjectDocument } from "./Project";
+import { getDurations } from "./Transport";
+import { SampleLoader } from "./SampleLoader";
 
-export async function renderLoopWav(
-  layers: PerformanceLayer[],
-  buffers: LoadedSamples,
-  durationSeconds: number,
-  sampleRate = 44100,
-): Promise<Blob> {
-  const frameCount = Math.ceil(durationSeconds * sampleRate);
+export async function renderProjectWav({ project: inputProject, pads, sampleRate = 44100 }: ProjectWavOptions): Promise<Blob> {
+  const project = validateProjectDocument(inputProject) as ProjectWavOptions["project"];
+  const config = {
+    tempo: project.settings.tempo,
+    numerator: project.settings.timeSignature.numerator,
+    denominator: project.settings.timeSignature.denominator,
+    loopBars: project.settings.loopBars,
+  };
+  const { loopSeconds } = getDurations(config);
+  const frameCount = Math.ceil(loopSeconds * sampleRate);
   const context = new OfflineAudioContext(2, frameCount, sampleRate);
+  const neededPads = new Set(project.layers.filter((layer) => !layer.muted).flatMap((layer) => layer.events.map((event) => event.pad)));
+  const definitions = pads.filter((pad) => neededPads.has(pad.id));
+  const missing = [...neededPads].filter((id) => !pads.some((pad) => pad.id === id));
+  if (missing.length > 0) throw new Error(`Project refers to unavailable pads: ${missing.join(", ")}.`);
 
-  for (const layer of layers) {
+  const loaded = await new SampleLoader(definitions).load(context);
+  const secondsPerStep = (60 / config.tempo) / project.settings.subdivisionsPerBeat;
+  for (const layer of project.layers) {
     if (layer.muted) continue;
     for (const event of layer.events) {
-      if (event.positionSeconds < 0 || event.positionSeconds >= durationSeconds) continue;
+      const buffer = loaded[event.pad];
+      if (!buffer) continue;
       const source = context.createBufferSource();
-      source.buffer = buffers[event.pad];
+      source.buffer = buffer;
       source.connect(context.destination);
-      source.start(event.positionSeconds);
+      source.start(event.step * secondsPerStep);
     }
   }
-
   return encodeWav(await context.startRendering());
 }
 
@@ -53,20 +64,10 @@ function encodeWav(audio: AudioBuffer): Blob {
   let offset = 44;
   for (let frame = 0; frame < frameCount; frame += 1) {
     for (let channel = 0; channel < channels; channel += 1) {
-      const sample = Math.max(-1, Math.min(1, channelData[channel][frame]));
+      const sample = Math.max(-1, Math.min(1, channelData[channel]![frame]!));
       view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
       offset += bytesPerSample;
     }
   }
-
   return new Blob([buffer], { type: "audio/wav" });
-}
-
-export function downloadWav(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  URL.revokeObjectURL(url);
 }

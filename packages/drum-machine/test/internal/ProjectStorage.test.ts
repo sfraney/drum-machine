@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { createProjectDocument } from "./Project";
-import { IndexedDbProjectStorage } from "./ProjectStorage";
-import { defaultTransportConfig } from "./Transport";
+import { createProjectDocument } from "../../src/internal/Project";
+import { IndexedDbProjectStorage } from "../../src/internal/ProjectStorage";
+import { defaultTransportConfig } from "../../src/internal/Transport";
+import type { ProjectDocument } from "../../src/index";
 
 function fakeIndexedDbFactory(): IDBFactory {
   const records = new Map<string, { key: string; project: unknown }>();
@@ -43,7 +44,7 @@ function fakeIndexedDbFactory(): IDBFactory {
 describe("IndexedDbProjectStorage", () => {
   it("creates its store and saves and loads the current project", async () => {
     const storage = new IndexedDbProjectStorage(fakeIndexedDbFactory());
-    const project = createProjectDocument(defaultTransportConfig, 4, []);
+  const project = createProjectDocument(defaultTransportConfig, 4, []);
 
     await storage.saveCurrent(project);
     await expect(storage.loadCurrent()).resolves.toEqual(project);

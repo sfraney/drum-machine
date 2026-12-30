@@ -1,4 +1,4 @@
-import type { SampleName } from "./samples";
+import type { SampleName } from "./types";
 import { quantizePosition, type GridSubdivision } from "./Quantizer";
 
 export type RecordedEvent = {

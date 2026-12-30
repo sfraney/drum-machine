@@ -1,25 +1,57 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { StrictMode } from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
-import { MemoryProjectStorage } from "./audio/ProjectStorage";
-import { createProjectDocument, type ProjectDocument } from "./audio/Project";
-import type { PerformanceLayer } from "./audio/LayerManager";
-import { defaultTransportConfig } from "./audio/Transport";
+import {
+  createProjectDocument,
+  defaultTransportConfig,
+  MemoryProjectStorage,
+  type PerformanceLayer,
+  type ProjectDocument,
+} from "@pad-room/drum-machine";
 
-const engineMock = vi.hoisted(() => ({
-  initialize: vi.fn<() => Promise<void>>(),
-  playSample: vi.fn(),
-  playSampleAt: vi.fn(),
-  scheduleSampleAt: vi.fn(),
-  cancelScheduledSamples: vi.fn(),
-  scheduleClick: vi.fn(),
-  cancelScheduledClicks: vi.fn(),
-  currentTime: 0,
-  dispose: vi.fn(),
-}));
+type MockSource = {
+  buffer: AudioBuffer | null;
+  start: ReturnType<typeof vi.fn>;
+  stop: ReturnType<typeof vi.fn>;
+  connect: ReturnType<typeof vi.fn>;
+  disconnect: ReturnType<typeof vi.fn>;
+  addEventListener: ReturnType<typeof vi.fn>;
+};
+
+class MockAudioContext {
+  static instances: MockAudioContext[] = [];
+  static resumeGate: Promise<void> | null = null;
+  state: AudioContextState = "suspended";
+  currentTime = 0;
+  destination = {} as AudioDestinationNode;
+  sources: MockSource[] = [];
+  resume = vi.fn(async () => {
+    if (MockAudioContext.resumeGate) await MockAudioContext.resumeGate;
+    this.state = "running";
+  });
+  close = vi.fn(async () => { this.state = "closed"; });
+  decodeAudioData = vi.fn(async () => ({} as AudioBuffer));
+
+  constructor() { MockAudioContext.instances.push(this); }
+  createBufferSource(): AudioBufferSourceNode {
+    const source: MockSource = { buffer: null, start: vi.fn(), stop: vi.fn(), connect: vi.fn(), disconnect: vi.fn(), addEventListener: vi.fn() };
+    this.sources.push(source);
+    return source as unknown as AudioBufferSourceNode;
+  }
+  createGain(): GainNode {
+    return { gain: { value: 1, setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() }, connect: vi.fn(), disconnect: vi.fn() } as unknown as GainNode;
+  }
+  createOscillator(): OscillatorNode {
+    return { type: "sine", frequency: { setValueAtTime: vi.fn() }, connect: vi.fn(), disconnect: vi.fn(), start: vi.fn(), stop: vi.fn(), addEventListener: vi.fn() } as unknown as OscillatorNode;
+  }
+}
 
 const renderApp = () => render(<App projectStorage={new MemoryProjectStorage()} />);
+const setAudioTime = (time: number) => {
+  if (MockAudioContext.instances[0]) MockAudioContext.instances[0].currentTime = time;
+};
 
 function projectFile(project: ProjectDocument): File {
   const file = new File([JSON.stringify(project)], "project.json", { type: "application/json" });
@@ -37,42 +69,25 @@ function savedProject(pad = "kick", name = "Saved groove"): ProjectDocument {
   return createProjectDocument({ ...defaultTransportConfig, tempo: 100 }, 4, [layer]);
 }
 
-vi.mock("./audio/AudioEngine", () => ({
-  AudioEngine: class {
-    initialize = engineMock.initialize;
-    playSample = engineMock.playSample;
-    playSampleAt = engineMock.playSampleAt;
-    scheduleSampleAt = engineMock.scheduleSampleAt;
-    cancelScheduledSamples = engineMock.cancelScheduledSamples;
-    scheduleClick = engineMock.scheduleClick;
-    cancelScheduledClicks = engineMock.cancelScheduledClicks;
-    get currentTime() { return engineMock.currentTime; }
-    dispose = engineMock.dispose;
-  },
-}));
-
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
+  MockAudioContext.instances = [];
+  MockAudioContext.resumeGate = null;
 });
 
 beforeEach(() => {
-  engineMock.initialize.mockReset().mockResolvedValue();
-  engineMock.playSample.mockReset();
-  engineMock.playSampleAt.mockReset();
-  engineMock.scheduleSampleAt.mockReset();
-  engineMock.cancelScheduledSamples.mockReset();
-  engineMock.scheduleClick.mockReset();
-  engineMock.cancelScheduledClicks.mockReset();
-  engineMock.dispose.mockReset();
+  vi.stubGlobal("AudioContext", MockAudioContext);
+  vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, statusText: "OK", arrayBuffer: async () => new ArrayBuffer(8) })));
 });
 
 describe("App audio setup and pads", () => {
   it("keeps pads disabled while loading, then enables them", async () => {
     let finishInitialization!: () => void;
-    engineMock.initialize.mockReturnValueOnce(new Promise<void>((resolve) => {
+    MockAudioContext.resumeGate = new Promise<void>((resolve) => {
       finishInitialization = resolve;
-    }));
+    });
     const user = userEvent.setup();
     renderApp();
 
@@ -86,9 +101,14 @@ describe("App audio setup and pads", () => {
   });
 
   it("shows an initialization error and retries successfully", async () => {
-    engineMock.initialize
-      .mockRejectedValueOnce(new Error("kick: request failed (offline)"))
-      .mockResolvedValueOnce();
+    let failedOnce = false;
+    vi.stubGlobal("fetch", vi.fn(async (path: string) => {
+      if (!failedOnce && path.endsWith("/kick.wav")) {
+        failedOnce = true;
+        throw new Error("offline");
+      }
+      return { ok: true, status: 200, statusText: "OK", arrayBuffer: async () => new ArrayBuffer(8) };
+    }));
     const user = userEvent.setup();
     renderApp();
 
@@ -99,7 +119,13 @@ describe("App audio setup and pads", () => {
     await user.click(screen.getByRole("button", { name: "Retry audio setup" }));
     expect(await screen.findByText("Ready")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Play Kick" })).toBeEnabled();
-    expect(engineMock.initialize).toHaveBeenCalledTimes(2);
+    expect(MockAudioContext.instances).toHaveLength(2);
+  });
+
+  it("keeps the machine usable through React StrictMode effect replay", async () => {
+    render(<StrictMode><App projectStorage={new MemoryProjectStorage()} /></StrictMode>);
+    fireEvent.click(screen.getByRole("button", { name: "Enable audio" }));
+    expect(await screen.findByText("Ready")).toBeInTheDocument();
   });
 
   it("sends a pad hit to the engine", async () => {
@@ -109,7 +135,7 @@ describe("App audio setup and pads", () => {
     await user.click(screen.getByRole("button", { name: "Enable audio" }));
     await user.click(await screen.findByRole("button", { name: "Play Kick" }));
 
-    expect(engineMock.playSampleAt).toHaveBeenCalledWith("kick", 0);
+    expect(MockAudioContext.instances[0]?.sources[0]?.start).toHaveBeenCalledWith(0);
   });
 
   it("configures time signature and loop length", async () => {
@@ -176,17 +202,17 @@ describe("App audio setup and pads", () => {
     fireEvent.click(screen.getByRole("button", { name: "Record" }));
 
     expect(screen.getByTestId("count-in-countdown")).toHaveTextContent("6");
-    engineMock.currentTime = 0.55;
+    setAudioTime(0.55);
     act(() => vi.advanceTimersByTime(25));
     expect(screen.getByTestId("count-in-countdown")).toHaveTextContent("5");
 
-    engineMock.currentTime = 3.05;
+    setAudioTime(3.05);
     act(() => vi.advanceTimersByTime(25));
     expect(screen.queryByTestId("count-in-countdown")).not.toBeInTheDocument();
   });
 
   it("records continuous loop passes after count-in and keeps immediate pad playback", async () => {
-    engineMock.currentTime = 0;
+    setAudioTime(0);
     renderApp();
     fireEvent.click(screen.getByRole("button", { name: "Enable audio" }));
     await screen.findByText("Ready");
@@ -195,27 +221,27 @@ describe("App audio setup and pads", () => {
     fireEvent.click(screen.getByRole("button", { name: "Record" }));
 
     expect(screen.getByText("Count-in · pulse 1/4")).toBeInTheDocument();
-    engineMock.currentTime = 2.1;
+    setAudioTime(2.1);
     act(() => vi.advanceTimersByTime(25));
     expect(screen.getByText("Bar 1 · pulse 1")).toBeInTheDocument();
 
-    engineMock.currentTime = 2.3;
+    setAudioTime(2.3);
     fireEvent.pointerDown(screen.getByRole("button", { name: "Play Kick" }));
-    expect(engineMock.playSampleAt).toHaveBeenCalledWith("kick", 2.3);
+    expect(MockAudioContext.instances[0]?.sources.some((source) => source.start.mock.calls.some(([time]) => time === 2.3))).toBe(true);
 
-    engineMock.currentTime = 4.1;
+    setAudioTime(4.1);
     act(() => vi.advanceTimersByTime(25));
     expect(screen.getByText("Bar 1 · pulse 1")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("tab", { name: "Layers" }));
     expect(screen.getByRole("tab", { name: "Layers" })).toBeInTheDocument();
     expect(screen.getAllByText("Layer 1").length).toBeGreaterThan(0);
     expect(screen.getByText(/Bar 1 · pulse 1/)).toBeInTheDocument();
-    engineMock.currentTime = 4.25;
+    setAudioTime(4.25);
     act(() => vi.advanceTimersByTime(25));
-    expect(engineMock.scheduleSampleAt).toHaveBeenCalledWith("kick", 4.3, 1, "layer-1");
+    expect(MockAudioContext.instances[0]?.sources.some((source) => source.start.mock.calls.some(([time]) => time === 4.3))).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Mute Layer 1" }));
     expect(screen.getByRole("button", { name: "Unmute Layer 1" })).toBeInTheDocument();
-    expect(engineMock.cancelScheduledSamples).toHaveBeenCalledWith(4.25, "layer-1");
+    expect(MockAudioContext.instances[0]?.sources.some((source) => source.stop.mock.calls.length > 0)).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Delete Layer 1" }));
     expect(screen.queryByText("Layer 1")).not.toBeInTheDocument();
   });

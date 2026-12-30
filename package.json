@@ -17,7 +17,8 @@
     "android:open": "cap open android",
     "pretest": "npm run build:library",
     "pretest:watch": "npm run build:library",
-    "test": "vitest run",
+    "test:consumer-types": "tsc -p packages/drum-machine/test/consumer/tsconfig.json",
+    "test": "npm run test:consumer-types && vitest run",
     "test:watch": "vitest"
   },
   "dependencies": {

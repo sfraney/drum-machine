@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Transport, getDurations, type TransportAudio } from "./Transport";
+import { Transport, getDurations, type TransportAudio } from "../../src/internal/Transport";
 
 function audioClock() {
   let currentTime = 0;

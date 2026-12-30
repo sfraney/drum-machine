@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { LoopScheduler } from "./LoopScheduler";
-import { Transport, type TransportAudio } from "./Transport";
+import { LoopScheduler } from "../../src/internal/LoopScheduler";
+import { Transport, type TransportAudio } from "../../src/internal/Transport";
 
 describe("LoopScheduler", () => {
   it("schedules a loop-start hit before the boundary and repeats boundary events once", () => {

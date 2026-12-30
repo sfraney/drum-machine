@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
-import type { PerformanceLayer } from "../audio/LayerManager";
-import type { GridSubdivision } from "../audio/Quantizer";
+import type { PerformanceLayer, GridSubdivision } from "@pad-room/drum-machine";
 import { samples, type SampleName } from "../audio/samples";
 import { padLabels } from "./DrumPadGrid";
 

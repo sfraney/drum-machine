@@ -1,4 +1,4 @@
-import type { LayerSnapshot } from "../audio/LayerManager";
+import type { LayerSnapshot } from "@pad-room/drum-machine";
 
 type LayerListProps = {
   snapshot: LayerSnapshot;

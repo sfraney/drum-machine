@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SampleLoader } from "./SampleLoader";
-import { samples } from "./samples";
+import { SampleLoader } from "../../src/internal/SampleLoader";
+import { testPads, testSamples } from "./testPads";
 
 function response(overrides: Partial<Response> = {}): Response {
   return {
@@ -26,32 +26,32 @@ describe("SampleLoader", () => {
     vi.stubGlobal("fetch", fetchMock);
     const decodeAudioData = vi.fn().mockResolvedValue({} as AudioBuffer);
 
-    const loaded = await new SampleLoader().load(contextWithDecode(decodeAudioData));
+    const loaded = await new SampleLoader(testPads).load(contextWithDecode(decodeAudioData));
 
-    expect(Object.keys(loaded).sort()).toEqual(Object.keys(samples).sort());
-    expect(fetchMock).toHaveBeenCalledTimes(Object.keys(samples).length);
-    expect(fetchMock).toHaveBeenCalledWith(samples.kick);
-    expect(decodeAudioData).toHaveBeenCalledTimes(Object.keys(samples).length);
+    expect(Object.keys(loaded).sort()).toEqual(Object.keys(testSamples).sort());
+    expect(fetchMock).toHaveBeenCalledTimes(testPads.length);
+    expect(fetchMock).toHaveBeenCalledWith(testSamples.kick);
+    expect(decodeAudioData).toHaveBeenCalledTimes(testPads.length);
   });
 
   it("reports an HTTP failure with the sample name", async () => {
     vi.stubGlobal("fetch", vi.fn(async (path: string) =>
-      path === samples.kick
+      path === testSamples.kick
         ? response({ ok: false, status: 404, statusText: "Not Found" })
         : response(),
     ));
 
-    await expect(new SampleLoader().load(contextWithDecode()))
+    await expect(new SampleLoader(testPads).load(contextWithDecode()))
       .rejects.toThrow("kick: request failed (404 Not Found)");
   });
 
   it("reports a network failure with the sample name", async () => {
     vi.stubGlobal("fetch", vi.fn(async (path: string) => {
-      if (path === samples.kick) throw new Error("offline");
+      if (path === testSamples.kick) throw new Error("offline");
       return response();
     }));
 
-    await expect(new SampleLoader().load(contextWithDecode()))
+    await expect(new SampleLoader(testPads).load(contextWithDecode()))
       .rejects.toThrow("kick: request failed (offline)");
   });
 
@@ -59,7 +59,7 @@ describe("SampleLoader", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response()));
     const decodeAudioData = vi.fn().mockRejectedValue(new Error("invalid audio data"));
 
-    await expect(new SampleLoader().load(contextWithDecode(decodeAudioData)))
+    await expect(new SampleLoader(testPads).load(contextWithDecode(decodeAudioData)))
       .rejects.toThrow("could not decode sample (invalid audio data)");
   });
 });

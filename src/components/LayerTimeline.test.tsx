@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { PerformanceLayer } from "../audio/LayerManager";
+import type { PerformanceLayer } from "@pad-room/drum-machine";
 import { LayerTimeline } from "./LayerTimeline";
 
 const layer: PerformanceLayer = {

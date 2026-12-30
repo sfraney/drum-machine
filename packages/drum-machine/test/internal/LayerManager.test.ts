@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LayerManager } from "./LayerManager";
+import { LayerManager } from "../../src/internal/LayerManager";
 
 const kick = { pad: "kick" as const, step: 0, positionSeconds: 0, unquantizedPositionSeconds: 0 };
 const snare = { pad: "snare" as const, step: 4, positionSeconds: 0.5, unquantizedPositionSeconds: 0.52 };

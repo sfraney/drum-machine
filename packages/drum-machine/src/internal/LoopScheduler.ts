@@ -1,4 +1,4 @@
-import type { SampleName } from "./samples";
+import type { SampleName } from "./types";
 import type { PerformanceLayer } from "./LayerManager";
 import type { Transport, TransportSnapshot } from "./Transport";
 

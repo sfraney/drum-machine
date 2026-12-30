@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { quantizePosition } from "./Quantizer";
+import { quantizePosition } from "../../src/internal/Quantizer";
 
 describe("quantizePosition", () => {
   it("quantizes to four or eight subdivisions per beat and keeps the raw position", () => {

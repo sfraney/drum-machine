@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AudioEngine } from "./AudioEngine";
-import { samples } from "./samples";
+import { AudioEngine } from "../../src/internal/AudioEngine";
+import { testPads, testSamples } from "./testPads";
 
 type MockSource = {
   buffer: AudioBuffer | null;
@@ -96,12 +96,12 @@ describe("AudioEngine", () => {
     const fetchMock = vi.fn().mockResolvedValue(okResponse());
     vi.stubGlobal("fetch", fetchMock);
     vi.stubGlobal("AudioContext", MockAudioContext);
-    const engine = new AudioEngine();
+    const engine = new AudioEngine(testPads);
 
     await engine.initialize();
     await engine.initialize();
 
-    expect(fetchMock).toHaveBeenCalledTimes(Object.keys(samples).length);
+    expect(fetchMock).toHaveBeenCalledTimes(testPads.length);
     expect(MockAudioContext.instances).toHaveLength(1);
     await engine.dispose();
   });
@@ -109,7 +109,7 @@ describe("AudioEngine", () => {
   it("creates a fresh source for each overlapping hit and clamps velocity", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(okResponse()));
     vi.stubGlobal("AudioContext", MockAudioContext);
-    const engine = new AudioEngine();
+    const engine = new AudioEngine(testPads);
     await engine.initialize();
 
     engine.playSample("kick", 1.5);
@@ -126,7 +126,7 @@ describe("AudioEngine", () => {
   it("schedules metronome clicks against audio time and cancels queued clicks", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(okResponse()));
     vi.stubGlobal("AudioContext", MockAudioContext);
-    const engine = new AudioEngine();
+    const engine = new AudioEngine(testPads);
     await engine.initialize();
 
     engine.scheduleClick(1, true);
@@ -141,7 +141,7 @@ describe("AudioEngine", () => {
   it("schedules loop samples and cancels future loop hits", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(okResponse()));
     vi.stubGlobal("AudioContext", MockAudioContext);
-    const engine = new AudioEngine();
+    const engine = new AudioEngine(testPads);
     await engine.initialize();
 
     engine.scheduleSampleAt("kick", 1);
@@ -155,11 +155,11 @@ describe("AudioEngine", () => {
   it("closes a failed context and can initialize again on retry", async () => {
     let shouldFail = true;
     vi.stubGlobal("fetch", vi.fn(async (path: string) => {
-      if (shouldFail && path === samples.kick) throw new Error("offline");
+      if (shouldFail && path === testSamples.kick) throw new Error("offline");
       return okResponse();
     }));
     vi.stubGlobal("AudioContext", MockAudioContext);
-    const engine = new AudioEngine();
+    const engine = new AudioEngine(testPads);
 
     await expect(engine.initialize()).rejects.toThrow("kick: request failed (offline)");
     expect(MockAudioContext.instances[0].close).toHaveBeenCalledOnce();

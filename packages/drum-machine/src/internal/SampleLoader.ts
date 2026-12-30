@@ -1,11 +1,14 @@
-import { samples, type SampleName } from "./samples";
+import type { PadDefinition } from "../index";
+import type { SampleName } from "./types";
 
 export type LoadedSamples = Record<SampleName, AudioBuffer>;
 
 export class SampleLoader {
-  async load(context: AudioContext): Promise<LoadedSamples> {
+  constructor(private readonly pads: readonly PadDefinition[]) {}
+
+  async load(context: Pick<BaseAudioContext, "decodeAudioData">): Promise<LoadedSamples> {
     const entries = await Promise.all(
-      (Object.entries(samples) as [SampleName, string][]).map(async ([name, path]) => {
+      this.pads.map(async ({ id: name, sample: { url: path } }) => {
         let response: Response;
         try {
           response = await fetch(path);

@@ -2,36 +2,11 @@ import type { PerformanceLayer } from "./LayerManager";
 import type { RecordedEvent } from "./Recorder";
 import type { GridSubdivision } from "./Quantizer";
 import { getDurations, type TransportConfig } from "./Transport";
-import { samples, type SampleName } from "./samples";
+import type { SampleName } from "./types";
+import type { ProjectDocument, ProjectEvent, ProjectLayer } from "../index";
 
 export const projectFormat = "pad-room-project";
 export const projectVersion = 1;
-
-export type ProjectEvent = {
-  pad: string;
-  step: number;
-  unquantizedPositionSeconds: number;
-};
-
-export type ProjectLayer = {
-  id: string;
-  name: string;
-  muted: boolean;
-  events: ProjectEvent[];
-};
-
-export type ProjectDocument = {
-  format: typeof projectFormat;
-  version: typeof projectVersion;
-  settings: {
-    tempo: number;
-    timeSignature: { numerator: number; denominator: TransportConfig["denominator"] };
-    loopBars: number;
-    subdivisionsPerBeat: GridSubdivision;
-  };
-  sampleNames: string[];
-  layers: ProjectLayer[];
-};
 
 export type RuntimeProject = {
   config: TransportConfig;
@@ -39,14 +14,13 @@ export type RuntimeProject = {
   layers: PerformanceLayer[];
 };
 
-const availableSampleNames = Object.keys(samples) as SampleName[];
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 export function createProjectDocument(
   config: TransportConfig,
   subdivisionsPerBeat: GridSubdivision,
-  layers: PerformanceLayer[],
+  layers: readonly PerformanceLayer[],
 ): ProjectDocument {
   const sampleNames = [...new Set(layers.flatMap((layer) => layer.events.map((event) => event.pad)))].sort();
   return {
@@ -142,12 +116,16 @@ export function validateProjectDocument(input: unknown): ProjectDocument {
   };
 }
 
-export function getUnavailableSampleNames(project: ProjectDocument): string[] {
+export function getUnavailableSampleNames(project: ProjectDocument, availableSampleNames: readonly SampleName[]): string[] {
   return project.sampleNames.filter((name) => !availableSampleNames.includes(name as SampleName));
 }
 
-export function replaceUnavailableSampleNames(project: ProjectDocument, replacements: Record<string, SampleName>): ProjectDocument {
-  const unavailable = getUnavailableSampleNames(project);
+export function replaceUnavailableSampleNames(
+  project: ProjectDocument,
+  replacements: Record<string, SampleName>,
+  availableSampleNames: readonly SampleName[],
+): ProjectDocument {
+  const unavailable = getUnavailableSampleNames(project, availableSampleNames);
   if (unavailable.some((name) => !availableSampleNames.includes(replacements[name]))) {
     throw new Error("Choose an available replacement for every unavailable sample.");
   }

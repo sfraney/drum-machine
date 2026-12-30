@@ -1,4 +1,5 @@
 import type { PadId } from "@pad-room/drum-machine";
+import { definePadCatalog, type PadDefinition } from "@pad-room/drum-machine";
 
 const sampleBasePath = `${import.meta.env.BASE_URL}samples/electronic/`;
 
@@ -16,3 +17,24 @@ export const samples = {
 } as const;
 
 export type SampleName = PadId<keyof typeof samples>;
+
+export const padLabels: Record<SampleName, string> = {
+  crash1: "Crash 1",
+  crash2: "Crash 2",
+  hiFloorTom: "High Floor Tom",
+  hiHatOpen: "Open Hi-Hat",
+  hiRackTom: "High Rack Tom",
+  kick: "Kick",
+  loFloorTom: "Low Floor Tom",
+  loRackTom: "Low Rack Tom",
+  ride: "Ride",
+  snare: "Snare",
+};
+
+export const padDefinitions = definePadCatalog(
+  (Object.keys(samples) as SampleName[]).map((id): PadDefinition<SampleName> => ({
+    id,
+    label: padLabels[id],
+    sample: { url: samples[id] },
+  })),
+);

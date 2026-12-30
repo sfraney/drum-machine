@@ -1,11 +1,11 @@
-import type { SampleName } from "./samples";
+import type { SampleName } from "./types";
 import type { RecordedEvent } from "./Recorder";
 
 export type PerformanceLayer = {
   id: string;
   name: string;
   muted: boolean;
-  events: RecordedEvent[];
+  events: readonly RecordedEvent[];
 };
 
 export type LayerSnapshot = {

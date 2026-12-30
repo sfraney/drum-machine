@@ -1,26 +1,23 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { AudioEngine } from "./audio/AudioEngine";
-import { LoopScheduler } from "./audio/LoopScheduler";
-import { Recorder, type RecordingSnapshot } from "./audio/Recorder";
-import { LayerManager } from "./audio/LayerManager";
-import { Transport, getDurations, type TransportSnapshot } from "./audio/Transport";
-import type { GridSubdivision } from "./audio/Quantizer";
+import {
+  createDrumMachine,
+  createProjectDocument,
+  getUnavailableSampleNames,
+  IndexedDbProjectStorage,
+  renderProjectWav,
+  replaceUnavailableSampleNames,
+  validateProjectDocument,
+  type GridSubdivision,
+  type DrumMachineSnapshot,
+  type ProjectDocument,
+  type ProjectStorage,
+} from "@pad-room/drum-machine";
 import type { SampleName } from "./audio/samples";
 import { DrumPadGrid } from "./components/DrumPadGrid";
 import { LayerList } from "./components/LayerList";
 import { LayerTimeline } from "./components/LayerTimeline";
-import { IndexedDbProjectStorage, type ProjectStorage } from "./audio/ProjectStorage";
-import {
-  createProjectDocument,
-  getUnavailableSampleNames,
-  replaceUnavailableSampleNames,
-  toRuntimeProject,
-  validateProjectDocument,
-  type ProjectDocument,
-} from "./audio/Project";
-import { downloadProjectFile, readProjectFile } from "./audio/ProjectFiles";
-import { downloadWav } from "./audio/WavExport";
-import { samples } from "./audio/samples";
+import { downloadProjectFile, downloadWav, readProjectFile } from "./audio/ProjectFiles";
+import { padDefinitions, samples } from "./audio/samples";
 import { padLabels } from "./components/DrumPadGrid";
 
 type TransportControlIconKind = "play" | "stop" | "reset" | "record";
@@ -46,22 +43,19 @@ type AppProps = { projectStorage?: ProjectStorage };
 type AppTab = "perform" | "layers";
 
 export default function App({ projectStorage }: AppProps = {}) {
-  const [storage] = useState(() => projectStorage ?? new IndexedDbProjectStorage());
-  const [engine] = useState(() => new AudioEngine());
-  const [transport] = useState(() => new Transport(engine));
-  const [recorder] = useState(() => new Recorder());
-  const [layers] = useState(() => new LayerManager());
-  const [loopScheduler] = useState(() => new LoopScheduler(transport, {
-    get currentTime() { return engine.currentTime; },
-    scheduleSampleAt: (name, time, layerId) => engine.scheduleSampleAt(name, time, 1, layerId),
-    cancelScheduledSamples: (afterTime, layerId) => engine.cancelScheduledSamples(afterTime, layerId),
-  }));
-  const [transportState, setTransportState] = useState<TransportSnapshot>(() => transport.getSnapshot());
-  const [recordingState, setRecordingState] = useState<RecordingSnapshot>(() => recorder.getSnapshot());
-  const [layerState, setLayerState] = useState(() => layers.getSnapshot());
+  const [storage] = useState(() => projectStorage ?? new IndexedDbProjectStorage(undefined, "pad-room-projects"));
+  const [machine] = useState(() => createDrumMachine({ pads: padDefinitions }));
+  const [machineSnapshot, setMachineSnapshot] = useState<DrumMachineSnapshot<SampleName>>(() => machine.getSnapshot());
+  const transportState = machineSnapshot.transport;
+  const recordingState = {
+    phase: machineSnapshot.recording.phase,
+    passNumber: machineSnapshot.recording.passNumber,
+    completedPass: machineSnapshot.recording.lastCompletedPass,
+  };
+  const layerState = { layers: machineSnapshot.layers, selectedId: machineSnapshot.selectedLayerId };
   const [activeTab, setActiveTab] = useState<AppTab>("perform");
-  const [subdivisionsPerBeat, setSubdivisionsPerBeat] = useState<GridSubdivision>(4);
-  const [tempoDraft, setTempoDraft] = useState(() => String(transport.getSnapshot().config.tempo));
+  const subdivisionsPerBeat: GridSubdivision = machineSnapshot.subdivisionsPerBeat;
+  const [tempoDraft, setTempoDraft] = useState(() => String(machine.getSnapshot().transport.config.tempo));
   const [status, setStatus] = useState<AudioStatus>("idle");
   const [errorMessage, setErrorMessage] = useState("");
   const [projectReady, setProjectReady] = useState(false);
@@ -78,6 +72,7 @@ export default function App({ projectStorage }: AppProps = {}) {
   const tabButtons = useRef<Array<HTMLButtonElement | null>>([]);
   const saveSequence = useRef(0);
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  const lifecycleGeneration = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -88,16 +83,13 @@ export default function App({ projectStorage }: AppProps = {}) {
         setProjectNotice("New project · saving on this device");
         return;
       }
-      const project = validateProjectDocument(stored);
-      const unavailable = getUnavailableSampleNames(project);
+      const project = validateProjectDocument(stored) as ProjectDocument<SampleName>;
+      const unavailable = getUnavailableSampleNames(project, padDefinitions.map(({ id }) => id));
       if (unavailable.length > 0) {
         throw new Error(`Saved project refers to unavailable pads: ${unavailable.join(", ")}.`);
       }
-      const runtime = toRuntimeProject(project);
-      transport.setConfig(runtime.config);
-      setSubdivisionsPerBeat(runtime.subdivisionsPerBeat);
-      setTempoDraft(String(runtime.config.tempo));
-      layers.replace(runtime.layers);
+      machine.replaceProject(project);
+      setTempoDraft(String(project.settings.tempo));
       setProjectReady(true);
       setProjectNotice("Saved project restored");
     }).catch((error: unknown) => {
@@ -106,7 +98,7 @@ export default function App({ projectStorage }: AppProps = {}) {
       setProjectNotice("Saved project needs attention");
     });
     return () => { active = false; };
-  }, [layers, storage, transport]);
+  }, [machine, storage]);
 
   useEffect(() => {
     if (!projectReady) return;
@@ -142,41 +134,21 @@ export default function App({ projectStorage }: AppProps = {}) {
   ]);
 
   useEffect(() => {
-    const unsubscribeRecording = recorder.subscribe((snapshot) => {
-      setRecordingState(snapshot);
-    });
-    const unsubscribeLayers = layers.subscribe((snapshot) => {
-      setLayerState(snapshot);
-      loopScheduler.setLayers(snapshot.layers);
-    });
-    let lastCompletedPass = 0;
-    const unsubscribeRecorderLayers = recorder.subscribe((snapshot) => {
-      const completedPass = snapshot.completedPass;
-      if (completedPass && completedPass.index !== lastCompletedPass) {
-        lastCompletedPass = completedPass.index;
-        layers.add(completedPass.events);
-      } else if (!completedPass) lastCompletedPass = 0;
-    });
-    const unsubscribeTransport = transport.subscribe((snapshot) => {
-      setTransportState(snapshot);
-      recorder.advance(engine.currentTime);
-      loopScheduler.update(snapshot);
-    });
+    const generation = ++lifecycleGeneration.current;
+    const unsubscribe = machine.subscribe(setMachineSnapshot);
     return () => {
-      unsubscribeRecording();
-      unsubscribeLayers();
-      unsubscribeRecorderLayers();
-      unsubscribeTransport();
-      transport.dispose();
-      engine.dispose();
+      unsubscribe();
+      queueMicrotask(() => {
+        if (lifecycleGeneration.current === generation) machine.dispose();
+      });
     };
-  }, [engine, layers, loopScheduler, recorder, transport]);
+  }, [machine]);
 
   const enableAudio = async () => {
     setStatus("loading");
     setErrorMessage("");
     try {
-      await engine.initialize();
+      await machine.initialize();
       setStatus("ready");
     } catch (error) {
       setErrorMessage(describeError(error));
@@ -185,40 +157,26 @@ export default function App({ projectStorage }: AppProps = {}) {
   };
 
   const playSample = (name: SampleName) => {
-    const hitTime = engine.currentTime;
-    engine.playSampleAt(name, hitTime);
-    recorder.recordHit(name, hitTime);
+    machine.playPad(name);
   };
   const canEditTransport = projectReady && status === "ready" && transportState.phase === "stopped" && layerState.layers.length === 0;
   const commitTempo = () => {
     const tempo = Number(tempoDraft);
     if (Number.isInteger(tempo) && tempo >= 40 && tempo <= 240) {
-      transport.setConfig({ tempo }, layerState.layers.length > 0);
+      machine.setTransportConfig({ tempo });
     } else {
       setTempoDraft(String(transportState.config.tempo));
     }
   };
   const startRecording = () => {
     if (!projectReady || status !== "ready" || (transportState.phase !== "stopped" && transportState.phase !== "paused")) return;
-    if (transportState.phase === "paused") transport.reset();
-    const timing = transport.startWithCountIn();
-    if (!timing) return;
-    const durations = getDurations(transportState.config);
-    recorder.start({
-      loopStart: timing.loopStart,
-      loopSeconds: timing.loopSeconds,
-      pulseSeconds: durations.pulseSeconds,
-      subdivisionsPerBeat,
-      currentTime: engine.currentTime,
-    });
+    machine.startRecording();
   };
   const stopTransport = () => {
-    recorder.cancel();
-    transport.stop();
+    machine.stop();
   };
   const resetTransport = () => {
-    recorder.cancel();
-    transport.reset();
+    machine.reset();
   };
 
   const exportCurrentProject = () => {
@@ -242,8 +200,8 @@ export default function App({ projectStorage }: AppProps = {}) {
     setWavExporting(true);
     setWavNotice("Rendering WAV…");
     try {
-      const { loopSeconds } = getDurations(transportState.config);
-      const wav = await engine.renderLoopWav(layerState.layers, loopSeconds);
+      const project = createProjectDocument(transportState.config, subdivisionsPerBeat, layerState.layers);
+      const wav = await renderProjectWav({ project, pads: padDefinitions });
       downloadWav(wav, `pad-room-${transportState.config.tempo}bpm.wav`);
       setWavNotice("WAV exported");
     } catch (error) {
@@ -261,7 +219,7 @@ export default function App({ projectStorage }: AppProps = {}) {
     try {
       const project = await readProjectFile(file);
       setImportDraft(project);
-      if (getUnavailableSampleNames(project).length === 0) setResolvedImport(project);
+      if (getUnavailableSampleNames(project, padDefinitions.map(({ id }) => id)).length === 0) setResolvedImport(project);
     } catch (error) {
       setImportDraft(null);
       setImportError(error instanceof Error ? error.message : "Project file could not be read.");
@@ -271,7 +229,7 @@ export default function App({ projectStorage }: AppProps = {}) {
   const reviewSampleReplacements = () => {
     if (!importDraft) return;
     try {
-      setResolvedImport(replaceUnavailableSampleNames(importDraft, replacements));
+      setResolvedImport(replaceUnavailableSampleNames(importDraft, replacements, padDefinitions.map(({ id }) => id)));
       setImportError("");
     } catch (error) {
       setImportError(error instanceof Error ? error.message : "Sample replacements are invalid.");
@@ -284,13 +242,8 @@ export default function App({ projectStorage }: AppProps = {}) {
       // Commit the new document first so a storage failure cannot discard the active project.
       await saveQueue.current.catch(() => undefined);
       await storage.saveCurrent(resolvedImport);
-      const runtime = toRuntimeProject(resolvedImport);
-      recorder.cancel();
-      transport.reset();
-      transport.setConfig(runtime.config);
-      setSubdivisionsPerBeat(runtime.subdivisionsPerBeat);
-      setTempoDraft(String(runtime.config.tempo));
-      layers.replace(runtime.layers);
+      machine.replaceProject(resolvedImport as ProjectDocument<SampleName>);
+      setTempoDraft(String(resolvedImport.settings.tempo));
       setProjectError("");
       setProjectNotice("Imported project saved on this device");
       setImportDraft(null);
@@ -309,7 +262,7 @@ export default function App({ projectStorage }: AppProps = {}) {
   };
 
   const startEmptyProject = async () => {
-    const empty = createProjectDocument(transport.getSnapshot().config, subdivisionsPerBeat, []);
+    const empty = createProjectDocument(transportState.config, subdivisionsPerBeat, []);
     try {
       await storage.saveCurrent(empty);
       setProjectError("");
@@ -321,7 +274,7 @@ export default function App({ projectStorage }: AppProps = {}) {
   };
 
   const currentProjectIsNonEmpty = layerState.layers.length > 0;
-  const unavailableNames = importDraft ? getUnavailableSampleNames(importDraft) : [];
+  const unavailableNames = importDraft ? getUnavailableSampleNames(importDraft, padDefinitions.map(({ id }) => id)) : [];
   const selectedEveryReplacement = unavailableNames.every((name) => replacements[name]);
 
   const activateTab = (tab: AppTab, focus = false) => {
@@ -493,7 +446,7 @@ export default function App({ projectStorage }: AppProps = {}) {
                 aria-label="Time signature numerator"
                 value={transportState.config.numerator}
                 disabled={!canEditTransport}
-                onChange={(event) => transport.setConfig({ numerator: Number(event.currentTarget.value) }, layerState.layers.length > 0)}
+                onChange={(event) => machine.setTransportConfig({ numerator: Number(event.currentTarget.value) })}
               >
                 {Array.from({ length: 12 }, (_, index) => index + 1).map((numerator) => (
                   <option key={numerator} value={numerator}>{numerator}</option>
@@ -504,7 +457,7 @@ export default function App({ projectStorage }: AppProps = {}) {
                 aria-label="Time signature denominator"
                 value={transportState.config.denominator}
                 disabled={!canEditTransport}
-                onChange={(event) => transport.setConfig({ denominator: Number(event.currentTarget.value) as 2 | 4 | 8 | 16 }, layerState.layers.length > 0)}
+                onChange={(event) => machine.setTransportConfig({ denominator: Number(event.currentTarget.value) as 2 | 4 | 8 | 16 })}
               >
                 {[2, 4, 8, 16].map((denominator) => (
                   <option key={denominator} value={denominator}>{denominator}</option>
@@ -518,7 +471,7 @@ export default function App({ projectStorage }: AppProps = {}) {
               aria-label="Loop length in bars"
               value={transportState.config.loopBars}
               disabled={!canEditTransport}
-              onChange={(event) => transport.setConfig({ loopBars: Number(event.currentTarget.value) }, layerState.layers.length > 0)}
+              onChange={(event) => machine.setTransportConfig({ loopBars: Number(event.currentTarget.value) })}
             >
               {[1, 2, 3, 4].map((bars) => <option key={bars} value={bars}>{bars} {bars === 1 ? "bar" : "bars"}</option>)}
             </select>
@@ -529,7 +482,7 @@ export default function App({ projectStorage }: AppProps = {}) {
               aria-label="Grid subdivisions per beat"
               value={subdivisionsPerBeat}
               disabled={layerState.layers.length > 0 || recordingState.phase === "count-in" || recordingState.phase === "recording"}
-              onChange={(event) => setSubdivisionsPerBeat(Number(event.currentTarget.value) as GridSubdivision)}
+              onChange={(event) => machine.setSubdivisionsPerBeat(Number(event.currentTarget.value) as GridSubdivision)}
             >
               <option value={4}>4</option>
               <option value={8}>8</option>
@@ -543,7 +496,7 @@ export default function App({ projectStorage }: AppProps = {}) {
             type="button"
             aria-label={transportState.phase === "playing" ? "Stop" : "Play"}
             title={transportState.phase === "playing" ? "Stop" : "Play"}
-            onClick={() => transportState.phase === "playing" ? stopTransport() : transport.start()}
+            onClick={() => transportState.phase === "playing" ? stopTransport() : machine.start()}
             disabled={transportState.phase === "playing"
               ? false
               : !projectReady || status !== "ready" || transportState.phase === "count-in"}
@@ -582,7 +535,7 @@ export default function App({ projectStorage }: AppProps = {}) {
               type="checkbox"
               checked={transportState.metronomeEnabled}
               disabled={status !== "ready"}
-              onChange={(event) => transport.setMetronomeEnabled(event.currentTarget.checked)}
+              onChange={(event) => machine.setMetronomeEnabled(event.currentTarget.checked)}
             />
             Metronome
           </label>
@@ -619,9 +572,12 @@ export default function App({ projectStorage }: AppProps = {}) {
       <div id="layers-panel" className="app-tab-panel" role="tabpanel" aria-labelledby="layers-tab" hidden={activeTab !== "layers"}>
       <LayerList
         snapshot={layerState}
-        onSelect={(id) => layers.select(id)}
-        onToggleMuted={(id) => layers.toggleMuted(id)}
-        onDelete={(id) => layers.delete(id)}
+        onSelect={(id) => machine.selectLayer(id)}
+        onToggleMuted={(id) => {
+          const layer = layerState.layers.find((item) => item.id === id);
+          if (layer) machine.setLayerMuted(id, !layer.muted);
+        }}
+        onDelete={(id) => machine.deleteLayer(id)}
       />
       <LayerTimeline
         layer={layerState.layers.find((layer) => layer.id === layerState.selectedId) ?? null}
@@ -630,20 +586,13 @@ export default function App({ projectStorage }: AppProps = {}) {
         subdivisionsPerBeat={subdivisionsPerBeat}
         onAdd={(pad, step) => {
           if (!layerState.selectedId) return;
-          const stepSeconds = getDurations(transportState.config).pulseSeconds / subdivisionsPerBeat;
-          const baseTime = step * stepSeconds;
-          layers.addEvent(layerState.selectedId, {
-            pad,
-            step,
-            positionSeconds: baseTime,
-            unquantizedPositionSeconds: baseTime,
-          });
+          machine.addLayerEvent(layerState.selectedId, { pad, step });
         }}
         onDelete={(pad, step) => {
-          if (layerState.selectedId) layers.deleteEvent(layerState.selectedId, step, pad);
+          if (layerState.selectedId) machine.deleteLayerEvent(layerState.selectedId, pad, step);
         }}
         onRecharacterize={(oldPad, newPad, step) => {
-          if (layerState.selectedId) layers.recharacterizeEvent(layerState.selectedId, step, oldPad, newPad);
+          if (layerState.selectedId) machine.changeLayerEventPad(layerState.selectedId, step, oldPad, newPad);
         }}
       />
       </div>

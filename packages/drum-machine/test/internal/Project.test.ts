@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LayerManager } from "./LayerManager";
+import { LayerManager } from "../../src/internal/LayerManager";
 import {
   createProjectDocument,
   getUnavailableSampleNames,
@@ -7,9 +7,9 @@ import {
   replaceUnavailableSampleNames,
   toRuntimeProject,
   validateProjectDocument,
-  type ProjectDocument,
-} from "./Project";
-import { defaultTransportConfig } from "./Transport";
+} from "../../src/internal/Project";
+import { defaultTransportConfig } from "../../src/internal/Transport";
+import type { ProjectDocument } from "../../src/index";
 
 function sampleProject(): ProjectDocument {
   const layers = new LayerManager();
@@ -49,8 +49,9 @@ describe("project documents", () => {
       ],
     });
 
-    expect(getUnavailableSampleNames(unknown)).toEqual(["mystery"]);
-    const mapped = replaceUnavailableSampleNames(unknown, { mystery: "snare" });
+    const availablePads = ["kick", "snare"];
+    expect(getUnavailableSampleNames(unknown, availablePads)).toEqual(["mystery"]);
+    const mapped = replaceUnavailableSampleNames(unknown, { mystery: "snare" }, availablePads);
     expect(mapped.sampleNames).toEqual(["kick", "snare"]);
     expect(mapped.layers[1]?.events[0]?.pad).toBe("snare");
   });
@@ -68,6 +69,6 @@ describe("project documents", () => {
         ],
       }],
     });
-    expect(() => replaceUnavailableSampleNames(unknown, { mystery: "kick" })).toThrow("duplicate hits");
+    expect(() => replaceUnavailableSampleNames(unknown, { mystery: "kick" }, ["kick", "snare"])).toThrow("duplicate hits");
   });
 });
