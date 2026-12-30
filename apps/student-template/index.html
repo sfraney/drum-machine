@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>My Drum Room</title>
+    <link rel="stylesheet" href="./src/styles.css">
+  </head>
+  <body>
+    <main>
+      <h1>My Drum Room</h1>
+      <button id="enable-audio" type="button">Enable audio</button>
+      <p id="audio-status" role="status">Enable audio to play.</p>
+
+      <fieldset id="pads" disabled>
+        <legend>Drum pads</legend>
+        <div id="pad-grid"></div>
+      </fieldset>
+
+      <section id="transport" hidden>
+        <h2>Loop</h2>
+        <button id="record" type="button" disabled>Record</button>
+        <button id="stop" type="button" disabled>Stop</button>
+        <button id="play" type="button" disabled>Play</button>
+        <p id="loop-status">Tap Record to count in.</p>
+        <p id="pass-status" role="status"></p>
+      </section>
+
+      <section id="layers" hidden>
+        <h2>Layers</h2>
+        <p id="empty-layers">Record a take to add a layer.</p>
+        <ul id="layer-list"></ul>
+      </section>
+
+      <section id="editor" hidden>
+        <h2>Edit hits</h2>
+        <button id="practice" type="button">Load practice beat</button>
+        <label>Layer <select id="edit-layer" disabled></select></label>
+        <p id="empty-hits">There are no hits in this layer.</p>
+        <ul id="hit-list"></ul>
+      </section>
+
+      <section id="project-files" hidden>
+        <h2>Project files</h2>
+        <button id="save-project" type="button">Save Project</button>
+        <button id="open-project" type="button">Open Project</button>
+        <button id="export-audio" type="button" disabled>Export Audio</button>
+        <input id="project-picker" type="file" accept=".json,application/json" hidden>
+        <p id="file-status" role="status"></p>
+      </section>
+    </main>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

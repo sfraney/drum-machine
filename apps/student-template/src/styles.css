@@ -1,0 +1,65 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #eff2ff;
+  background: #161827;
+  color-scheme: dark;
+  --pad-color: #b4a4fb;
+}
+
+main {
+  max-width: 38rem;
+  margin: auto;
+  padding: 1.25rem;
+}
+
+h1 {
+  font-size: clamp(2rem, 8vw, 3.75rem);
+  margin-block: 0 1rem;
+}
+
+section, fieldset {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid #555974;
+  border-radius: 0.75rem;
+}
+
+h2 {
+  margin-top: 0;
+}
+
+button, select {
+  min-height: 2.75rem;
+  padding: 0.5rem 0.85rem;
+  margin: 0.15rem;
+  border: 1px solid #969ab3;
+  border-radius: 0.5rem;
+  font: inherit;
+}
+
+button:enabled {
+  cursor: pointer;
+}
+
+#pad-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+  gap: 0.5rem;
+}
+
+.pad {
+  min-height: 6rem;
+  background: var(--pad-color);
+  color: #161827;
+  font-weight: bold;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.pad:active {
+  transform: scale(0.97);
+}
+
+button:disabled {
+  opacity: 0.55;
+}

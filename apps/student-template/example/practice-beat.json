@@ -1,0 +1,74 @@
+{
+  "format": "pad-room-project",
+  "version": 1,
+  "settings": {
+    "tempo": 90,
+    "timeSignature": {
+      "numerator": 4,
+      "denominator": 4
+    },
+    "loopBars": 1,
+    "subdivisionsPerBeat": 4
+  },
+  "sampleNames": [
+    "hiHatOpen",
+    "kick",
+    "snare"
+  ],
+  "layers": [
+    {
+      "id": "practice-drums",
+      "name": "Kick and snare",
+      "muted": false,
+      "events": [
+        {
+          "pad": "kick",
+          "step": 0,
+          "unquantizedPositionSeconds": 0.0
+        },
+        {
+          "pad": "snare",
+          "step": 4,
+          "unquantizedPositionSeconds": 0.6666666666666666
+        },
+        {
+          "pad": "kick",
+          "step": 8,
+          "unquantizedPositionSeconds": 1.3333333333333333
+        },
+        {
+          "pad": "snare",
+          "step": 12,
+          "unquantizedPositionSeconds": 2.0
+        }
+      ]
+    },
+    {
+      "id": "practice-hats",
+      "name": "Hi-hats",
+      "muted": false,
+      "events": [
+        {
+          "pad": "hiHatOpen",
+          "step": 2,
+          "unquantizedPositionSeconds": 0.3333333333333333
+        },
+        {
+          "pad": "hiHatOpen",
+          "step": 6,
+          "unquantizedPositionSeconds": 1.0
+        },
+        {
+          "pad": "hiHatOpen",
+          "step": 10,
+          "unquantizedPositionSeconds": 1.6666666666666667
+        },
+        {
+          "pad": "hiHatOpen",
+          "step": 14,
+          "unquantizedPositionSeconds": 2.3333333333333335
+        }
+      ]
+    }
+  ]
+}

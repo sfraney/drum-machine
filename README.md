@@ -68,7 +68,7 @@ Tempo, time signature, loop length, and grid settings are locked once the projec
 Run `npm ci` at the repository root to install both npm workspaces from the shared lockfile.
 
 - `apps/pad-room/` contains the React app, Capacitor Android project, and bundled samples. Sample names and paths are centralized in `apps/pad-room/src/audio/samples.ts`.
-- `apps/student-template/` is reserved for the student starter.
+- `apps/student-template/` contains the student starter and activities. Use the [Tech Tuesday teaching packet](docs/tech-tuesday/README.md) to generate standalone classroom copies and rehearse the lessons.
 - `packages/drum-machine/` contains the shared audio engine, transport, recording and looping logic, persistence, and WAV rendering. See the [library API guide](packages/drum-machine/README.md).
 - `docs/` contains the [product roadmap](docs/drum-machine-project-plan.md) and [Tech Tuesday curriculum brief](docs/tech-tuesday-curriculum.md).
 

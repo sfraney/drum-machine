@@ -19,7 +19,8 @@
     "pretest:watch": "npm run build:library",
     "test:consumer-types": "npm run test:consumer-types --workspace @pad-room/drum-machine",
     "test": "npm run test:consumer-types && vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "prepare:tech-tuesday": "npm run build:library && node scripts/prepare-tech-tuesday.mjs"
   },
   "devDependencies": {
     "vitest": "^5.1.2"
