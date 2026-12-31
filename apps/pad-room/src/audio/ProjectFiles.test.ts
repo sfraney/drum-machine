@@ -1,6 +1,6 @@
 import { createProjectDocument, defaultTransportConfig, serializeProject } from "@pad-room/drum-machine";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { exportProjectFile, exportWavFile } from "./ProjectFiles";
+import { exportMidiFile, exportProjectFile, exportWavFile } from "./ProjectFiles";
 
 const { plugin, getPlatform } = vi.hoisted(() => ({
   getPlatform: vi.fn<() => string>(),
@@ -16,6 +16,10 @@ vi.mock("@capacitor/core", () => ({
   Capacitor: { getPlatform },
   registerPlugin: () => plugin,
 }));
+
+const midiFilename = "pad-room-120bpm.mid";
+const midiBytes = new Uint8Array([0x4d, 0x54, 0x68, 0x64, 0x00, 0xff]);
+const midiBlob = () => new Blob([midiBytes], { type: "audio/midi" });
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -50,6 +54,14 @@ describe("file exports", () => {
     expect(plugin.discard).not.toHaveBeenCalled();
   });
 
+  it.each(["saved", "canceled"] as const)("stages MIDI bytes and returns the Android result %s", async (result) => {
+    plugin.save.mockResolvedValue({ result });
+    await expect(exportMidiFile(midiBlob(), midiFilename)).resolves.toBe(result);
+    expect(atob(plugin.append.mock.calls[0]![0].data)).toBe("MThd\x00\xff");
+    expect(plugin.save).toHaveBeenCalledWith({ id: "export-1", filename: midiFilename, mimeType: "audio/midi", size: midiBytes.length });
+    expect(plugin.discard).not.toHaveBeenCalled();
+  });
+
   it.each(["append", "save"] as const)("discards an unsuccessful Android export when %s fails", async (operation) => {
     plugin[operation].mockRejectedValue(new Error("Write failed"));
     const project = createProjectDocument(defaultTransportConfig, 4, []);
@@ -57,16 +69,23 @@ describe("file exports", () => {
     expect(plugin.discard).toHaveBeenCalledWith({ id: "export-1" });
   });
 
-  it("requests a browser download and releases the object URL", async () => {
+  it("discards staged MIDI if Android cannot save it", async () => {
+    plugin.save.mockRejectedValue(new Error("Write failed"));
+    await expect(exportMidiFile(midiBlob(), midiFilename)).rejects.toThrow("Write failed");
+    expect(plugin.discard).toHaveBeenCalledWith({ id: "export-1" });
+  });
+
+  it.each(["project", "MIDI"])("requests a %s browser download and releases the object URL", async (format) => {
     vi.useFakeTimers();
     getPlatform.mockReturnValue("web");
     const revokeObjectURL = vi.fn();
     vi.stubGlobal("URL", { createObjectURL: vi.fn(() => "blob:export"), revokeObjectURL });
     const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
     const project = createProjectDocument(defaultTransportConfig, 4, []);
-    await expect(exportProjectFile(project)).resolves.toBe("download-requested");
+    const exportResult = format === "MIDI" ? exportMidiFile(midiBlob(), midiFilename) : exportProjectFile(project);
+    await expect(exportResult).resolves.toBe("download-requested");
     const link = click.mock.contexts[0] as HTMLAnchorElement;
-    expect(link.download).toBe("pad-room-project.json");
+    expect(link.download).toBe(format === "MIDI" ? midiFilename : "pad-room-project.json");
     expect(link.href).toBe("blob:export");
     expect(plugin.begin).not.toHaveBeenCalled();
     vi.runAllTimers();

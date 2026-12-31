@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import * as projectFiles from "./audio/ProjectFiles";
+import * as padCatalog from "./audio/samples";
 import {
   createProjectDocument,
   defaultTransportConfig,
@@ -82,6 +83,53 @@ afterEach(() => {
 beforeEach(() => {
   vi.stubGlobal("AudioContext", MockAudioContext);
   vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, statusText: "OK", arrayBuffer: async () => new ArrayBuffer(8) })));
+});
+
+describe("App MIDI export", () => {
+  it("exports a saved loop with audio off and shares the pending export state", async () => {
+    let finishSave!: (result: projectFiles.ExportResult) => void;
+    const exportMidi = vi.spyOn(projectFiles, "exportMidiFile")
+      .mockImplementation(() => new Promise((resolve) => { finishSave = resolve; }));
+    render(<App projectStorage={new MemoryProjectStorage(savedProject())} />);
+    const button = screen.getByRole("button", { name: "Export MIDI" });
+    expect(button).toBeDisabled();
+    await screen.findByText("Saved project restored");
+    expect(button).toBeEnabled();
+
+    fireEvent.click(button);
+    expect(exportMidi).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ type: "audio/midi" }), "pad-room-100bpm.mid");
+    expect(screen.getByText("Audio off")).toBeInTheDocument();
+    expect(button).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Export project" })).toBeDisabled();
+
+    await act(async () => finishSave("saved"));
+    expect(screen.getByText("MIDI exported")).toBeInTheDocument();
+    expect(button).toBeEnabled();
+  });
+
+  it("keeps MIDI export disabled for an empty project and a fully muted loop", async () => {
+    const emptyApp = renderApp();
+    await screen.findByText("Project saved on this device");
+    expect(screen.getByRole("button", { name: "Export MIDI" })).toBeDisabled();
+    emptyApp.unmount();
+
+    const project = savedProject();
+    const layers = project.layers.map((layer) => ({ ...layer, muted: true }));
+    render(<App projectStorage={new MemoryProjectStorage({ ...project, layers })} />);
+    await screen.findAllByText("Saved groove");
+    expect(screen.getByRole("button", { name: "Export MIDI" })).toBeDisabled();
+  });
+
+  it("explains why an unmapped pad disables MIDI export even when unused", async () => {
+    const pads = padCatalog.padDefinitions.map((pad) => pad.id === "snare" ? { ...pad, midiNote: undefined } : pad);
+    vi.spyOn(padCatalog, "padDefinitions", "get").mockReturnValue(pads);
+    render(<App projectStorage={new MemoryProjectStorage(savedProject())} />);
+    await screen.findAllByText("Saved groove");
+    const button = screen.getByRole("button", { name: "Export MIDI" });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription("MIDI export requires a valid note mapping for Snare.");
+    expect(screen.getByRole("button", { name: "Export project" })).toBeEnabled();
+  });
 });
 
 describe("App audio setup and pads", () => {

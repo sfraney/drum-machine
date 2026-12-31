@@ -2,8 +2,10 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   createDrumMachine,
   createProjectDocument,
+  getMidiMappingIssue,
   getUnavailableSampleNames,
   IndexedDbProjectStorage,
+  renderProjectMidi,
   renderProjectWav,
   replaceUnavailableSampleNames,
   validateProjectDocument,
@@ -16,7 +18,7 @@ import type { SampleName } from "./audio/samples";
 import { DrumPadGrid } from "./components/DrumPadGrid";
 import { LayerList } from "./components/LayerList";
 import { LayerTimeline } from "./components/LayerTimeline";
-import { exportProjectFile, exportWavFile, readProjectFile, type ExportResult } from "./audio/ProjectFiles";
+import { exportMidiFile, exportProjectFile, exportWavFile, readProjectFile, type ExportResult } from "./audio/ProjectFiles";
 import { padDefinitions, samples } from "./audio/samples";
 import { padLabels } from "./components/DrumPadGrid";
 
@@ -41,6 +43,7 @@ function describeError(error: unknown): string {
 
 type AppProps = { projectStorage?: ProjectStorage };
 type AppTab = "perform" | "layers";
+const exportLabels = { project: "Project", wav: "WAV", midi: "MIDI" };
 
 export default function App({ projectStorage }: AppProps = {}) {
   const [storage] = useState(() => projectStorage ?? new IndexedDbProjectStorage(undefined, "pad-room-projects"));
@@ -180,19 +183,27 @@ export default function App({ projectStorage }: AppProps = {}) {
     machine.reset();
   };
 
-  const exportCurrentProject = async (kind: "project" | "wav", fromImport = false) => {
+  const midiMappingIssue = getMidiMappingIssue(padDefinitions);
+  const canExportMidi = projectReady && !midiMappingIssue && layerState.layers.some((layer) => !layer.muted && layer.events.length > 0);
+
+  const exportCurrentProject = async (kind: keyof typeof exportLabels, fromImport = false) => {
     if (exportInProgress.current || (kind === "wav" && layerState.layers.length === 0)) return;
+    if (kind === "midi" && !canExportMidi) return;
     exportInProgress.current = true;
     setExportPending(true);
-    setExportNotice({ message: kind === "wav" ? "Rendering WAV…" : "Preparing project export…" });
-    const fileLabel = kind === "wav" ? "WAV" : "Project";
+    const fileLabel = exportLabels[kind];
+    const preparingMessage = `Preparing ${kind === "project" ? "project" : fileLabel} export…`;
+    setExportNotice({ message: kind === "wav" ? "Rendering WAV…" : preparingMessage });
     try {
       const project = createProjectDocument(transportState.config, subdivisionsPerBeat, layerState.layers);
       let result: ExportResult;
       if (kind === "wav") {
         const wav = await renderProjectWav({ project, pads: padDefinitions });
-        setExportNotice({ message: "Preparing WAV export…" });
+        setExportNotice({ message: preparingMessage });
         result = await exportWavFile(wav, `pad-room-${project.settings.tempo}bpm.wav`);
+      } else if (kind === "midi") {
+        const midi = renderProjectMidi({ project, pads: padDefinitions });
+        result = await exportMidiFile(midi, `pad-room-${project.settings.tempo}bpm.mid`);
       } else {
         result = await exportProjectFile(project);
       }
@@ -315,6 +326,12 @@ export default function App({ projectStorage }: AppProps = {}) {
           <div className="project-tools__actions">
             <button type="button" onClick={() => void exportCurrentProject("project")} disabled={!projectReady || exportPending}>Export project</button>
             <button type="button" onClick={() => void exportCurrentProject("wav")} disabled={!projectReady || status !== "ready" || layerState.layers.length === 0 || exportPending}>Export WAV</button>
+            <button
+              type="button"
+              onClick={() => void exportCurrentProject("midi")}
+              disabled={!canExportMidi || exportPending}
+              aria-describedby={midiMappingIssue ? "midi-mapping-issue" : undefined}
+            >Export MIDI</button>
             <button type="button" onClick={() => fileInput.current?.click()} disabled={!projectReady || exportPending}>Import project</button>
             <input
               ref={fileInput}
@@ -329,6 +346,7 @@ export default function App({ projectStorage }: AppProps = {}) {
               }}
             />
           </div>
+          {midiMappingIssue && <p className="project-tools__status" id="midi-mapping-issue">{midiMappingIssue}</p>}
           <p className="project-tools__status" role="status" aria-live="polite">{projectNotice}</p>
           {!resolvedImport && exportFeedback}
           {projectError && (

@@ -6,11 +6,13 @@ export type SampleDefinition = Readonly<{
   url: string;
 }>;
 
-/** Consumer-owned pad metadata. IDs are serialized; labels and URLs are not. */
+/** Consumer-owned pad metadata. Project files store pad IDs. */
 export type PadDefinition<Id extends string = string> = Readonly<{
   id: PadId<Id>;
   label: string;
   sample: SampleDefinition;
+  /** MIDI percussion note from 0 to 127. MIDI export requires a mapping for every pad. */
+  midiNote?: number;
 }>;
 
 export type PadIdOf<Pads extends readonly PadDefinition[]> = Pads[number]["id"];
@@ -153,6 +155,11 @@ export interface RenderProjectWav {
   <Id extends string>(options: ProjectWavOptions<Id>): Promise<Blob>;
 }
 
+export type ProjectMidiOptions<Id extends string = string> = Readonly<{
+  project: ProjectDocument<Id>;
+  pads: readonly PadDefinition<Id>[];
+}>;
+
 import {
   createProjectDocument as createInternalProjectDocument,
   getUnavailableSampleNames as getInternalUnavailableSampleNames,
@@ -200,6 +207,7 @@ export function serializeProject<Id extends string>(project: ProjectDocument<Id>
 
 export { quantizePosition } from "./internal/Quantizer.js";
 export { defaultTransportConfig, getDurations } from "./internal/Transport.js";
+export { getMidiMappingIssue, renderProjectMidi } from "./internal/MidiExport.js";
 export { renderProjectWav } from "./internal/WavExport.js";
 export { IndexedDbProjectStorage, MemoryProjectStorage } from "./internal/ProjectStorage.js";
 export { createDrumMachine } from "./internal/DrumMachineImpl.js";

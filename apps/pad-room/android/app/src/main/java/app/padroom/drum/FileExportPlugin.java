@@ -94,7 +94,8 @@ public class FileExportPlugin extends Plugin {
         }
         String filename = call.getString("filename");
         String mimeType = call.getString("mimeType");
-        if (filename == null || filename.trim().isEmpty() || !("application/json".equals(mimeType) || "audio/wav".equals(mimeType))) {
+        boolean supportedType = "application/json".equals(mimeType) || "audio/wav".equals(mimeType) || "audio/midi".equals(mimeType);
+        if (filename == null || filename.trim().isEmpty() || !supportedType) {
             call.reject("Invalid export filename or file type.");
             return;
         }

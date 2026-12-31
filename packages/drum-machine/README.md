@@ -1,6 +1,6 @@
 # `@pad-room/drum-machine`
 
-A TypeScript library for browser drum machines. It provides sample playback, a musical transport, recording and looping, layers and event editing, versioned project data, storage contracts, and WAV rendering. It has no React dependency and targets web applications, including Capacitor WebViews.
+A TypeScript library for browser drum machines. It provides sample playback, a musical transport, recording and looping, layers and event editing, versioned project data, storage contracts, and WAV and MIDI rendering. It has no React dependency and targets web applications, including Capacitor WebViews.
 
 Pad definitions belong to the consuming application. The library does not bundle Pad Room's catalog, labels, sample URLs, or default project. Stable pad IDs are serialized in projects, so keep them stable when changing labels or sample locations.
 
@@ -173,13 +173,28 @@ const wavBlob = await renderProjectWav({
 
 The promise rejects if sample loading, decoding, or rendering fails. The library returns a WAV `Blob`; saving or downloading it remains application UI.
 
+## MIDI rendering
+
+Set `midiNote` on each pad definition to an integer from 0 to 127. Use `getMidiMappingIssue` to decide whether to offer MIDI export. It returns `null` when every pad has a valid mapping, or a message naming the affected pads. `renderProjectMidi` checks the entire supplied catalog again and throws if any mapping is missing or invalid.
+
+```ts
+import { getMidiMappingIssue, renderProjectMidi } from "@pad-room/drum-machine";
+
+if (getMidiMappingIssue(pads) === null) {
+  const midiBlob = renderProjectMidi({ project: machine.getProject(), pads });
+  // Use the application's save or download flow for midiBlob.
+}
+```
+
+The returned `Blob` contains one MIDI percussion track with the project tempo, time signature, and hits from unmuted layers.
+
 ## Public API overview
 
 - `createDrumMachine`, `DrumMachine`, `DrumMachineOptions`, `DrumMachineSnapshot`
 - Pad and event types: `PadId`, `PadDefinition`, `SampleDefinition`, `RecordedEvent`, `PerformanceLayer`
 - Project types and helpers: `ProjectDocument`, `createProjectDocument`, `validateProjectDocument`, `parseProjectText`, `serializeProject`, `getUnavailableSampleNames`, `replaceUnavailableSampleNames`
 - Separate storage contract and adapters: `ProjectStorage`, `IndexedDbProjectStorage`, `MemoryProjectStorage`
-- Independent WAV operation: `renderProjectWav`
+- `renderProjectWav`, `getMidiMappingIssue`, and `renderProjectMidi` for audio and MIDI export
 - Pure helpers: `definePadCatalog`, `quantizePosition`, `defaultTransportConfig`, `getDurations`, `projectFormat`, `projectVersion`
 
 The library directly uses browser Web Audio, `fetch`, `OfflineAudioContext`, `Blob`, and (in the optional adapter) IndexedDB. It is intended for reusable web applications and Capacitor WebViews, not arbitrary server-side JavaScript runtimes.

@@ -31,10 +31,24 @@ export const padLabels: Record<SampleName, string> = {
   snare: "Snare",
 };
 
+const midiNotes: Partial<Record<SampleName, number>> = {
+  crash1: 49,
+  crash2: 57,
+  hiFloorTom: 43,
+  hiHatOpen: 46,
+  hiRackTom: 50,
+  kick: 36,
+  loFloorTom: 41,
+  loRackTom: 47,
+  ride: 51,
+  snare: 38,
+};
+
 export const padDefinitions = definePadCatalog(
   (Object.keys(samples) as SampleName[]).map((id): PadDefinition<SampleName> => ({
     id,
     label: padLabels[id],
     sample: { url: samples[id] },
+    midiNote: midiNotes[id],
   })),
 );

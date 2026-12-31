@@ -27,6 +27,10 @@ export function exportWavFile(blob: Blob, filename: string): Promise<ExportResul
   return exportFile(blob, filename);
 }
 
+export function exportMidiFile(blob: Blob, filename: string): Promise<ExportResult> {
+  return exportFile(blob, filename);
+}
+
 async function exportFile(blob: Blob, filename: string): Promise<ExportResult> {
   if (Capacitor.getPlatform() === "android") {
     const { id } = await androidExport.begin();
