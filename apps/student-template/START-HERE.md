@@ -4,9 +4,9 @@ You’ll build a drum machine in four sessions. Each time you make a change, sav
 
 ## On your MacBook
 
-1. Open **Finder** from the Dock. Open your own `student-starter` folder. You should see `package.json`, `src`, and `activities`.
-2. Open the folder in Visual Studio Code. From VS Code, choose **File → Open Folder** and select your folder. Choose **Terminal → New Terminal**. This opens a terminal already in the folder.
-3. Run `npm ci` the first time you use a copy, unless your facilitator has already installed it. Then type `npm run dev` and press **Return**.
+1. Open **Finder** from the Dock. In your copy of the drum-machine repo, open `apps`, then `student-template`. You should see `package.json`, `src`, and `activities`.
+2. In Visual Studio Code, choose **File → Open Folder** and select `student-template`. Choose **Terminal → New Terminal**. This opens a terminal already in the app folder.
+3. If your facilitator has already installed the project, type `npm run dev` and press **Return**. For first-time setup, run `npm ci` in the top-level drum-machine folder, then return to the terminal in `student-template` and run `npm run dev`.
 4. Open the **Local** address printed by the terminal. In VS Code, **Command-click** the address or copy it into your browser. Click **Enable audio** on the page, then follow today’s activity.
 5. After editing, press **Command-S**. Return to the browser with **Command-Tab** and try your change. Enable audio again if the page reloads.
 
@@ -21,4 +21,4 @@ Keep the terminal running while you use the page. When you’re done, click in t
 | 3 | [Build it up](activities/03-layer-a-beat.md) | `src/03-layer-a-beat.js` |
 | 4 | [Fix it and take it with you](activities/04-edit-and-share.md) | `src/04-edit-and-share.js` |
 
-If you’re joining after session 1, ask for the **start-session** folder for today. Open it as a separate folder in VS Code and follow the same startup steps.
+If you’re joining after session 1, ask for today’s **start-session** folder. Open that folder directly in VS Code. Run `npm ci` there once, then run `npm run dev`.

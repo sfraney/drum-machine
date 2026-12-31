@@ -1,6 +1,6 @@
 import { createDrumMachine } from "@pad-room/drum-machine";
 
-const sampleFolder = new URL(`${import.meta.env.BASE_URL}samples/`, window.location.href);
+const sampleFolder = new URL(`${import.meta.env.BASE_URL}samples/electronic/`, window.location.href);
 
 // Keep the IDs so project files work across copies of the app.
 export const pads = [

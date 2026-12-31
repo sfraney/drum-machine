@@ -15,31 +15,38 @@ Prepare the MacBooks before students arrive. Use the same browser and editor in 
    The first line should start with `v24.`. The second should print a version number.
 5. Install VS Code for the Mac type above. Open the downloaded archive if Finder hasn’t expanded it, then drag **Visual Studio Code** to **Applications**. Open VS Code and use **File → Open Folder** to open a project. [VS Code for macOS](https://code.visualstudio.com/docs/setup/mac)
 
-## Make the classroom copies
+## Start the student app
 
-On your prep Mac, open the full drum-machine repository in VS Code and choose **Terminal → New Terminal**. Confirm the folder is the repo root by running `ls`. It should show `apps`, `packages`, and `package.json`. Run:
+Put a copy of the drum-machine repo in each student’s workspace. Keep that copy between sessions. Open the full repo in VS Code and choose **Terminal → New Terminal**. The top-level folder contains `apps`, `packages`, and `package.json`. From there, run:
 
 ```sh
 npm ci
+cd apps/student-template
+npm run dev
+```
+
+Run `npm ci` once per repo copy. It needs access to the npm registry on the first setup. For class, students can open just `apps/student-template` in VS Code, start a new terminal, and run `npm run dev`. Their lesson files are in `src`.
+
+In Terminal outside VS Code, you can enter a folder by typing `cd ` with the space, dragging the folder from Finder into Terminal, and pressing **Return**.
+
+## Prepare recovery copies and the finished demo
+
+Run this from the top level of a clean instructor copy of the repo, with dependencies installed:
+
+```sh
 npm run prepare:tech-tuesday
 ```
 
-This creates `dist/tech-tuesday` with `student-starter`, three recovery copies, and `finished-example`. The folders include the library build, sample files, a package lock, and all four activities. If `dist/tech-tuesday` already exists, use those copies or generate a fresh set in a new output folder. For example:
+This creates `dist/tech-tuesday` with three recovery copies and the finished example. If that folder already exists and you want a fresh set, pass a new path such as `npm run prepare:tech-tuesday -- ~/Desktop/tech-tuesday-rehearsal`.
 
-```sh
-npm run prepare:tech-tuesday -- ~/Desktop/tech-tuesday-rehearsal
-```
-
-Copy the **student-starter** folder for each student and keep the recovery and finished copies with the facilitators. If you distribute a ZIP, double-click it in Finder to extract it before opening the folder. Use a folder on a drive where the student can save changes. If you are already assigning individual Git repos, seed each one with the contents of its starter folder.
-
-On each Mac, open that student’s copy in VS Code, choose **Terminal → New Terminal**, and run:
+Open the copy you need in its own VS Code window and run:
 
 ```sh
 npm ci
 npm run dev
 ```
 
-The install needs access to the npm registry on the first setup. Install the recovery copies you expect to use as well so they’re ready if the classroom connection is slow. In Terminal outside VS Code, you can enter a folder by typing `cd ` with the space, dragging the folder from Finder into Terminal, and pressing **Return**.
+Install the recovery copies you expect to use ahead of class so they’re ready if the classroom connection is slow.
 
 ## Smoke test
 

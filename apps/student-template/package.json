@@ -1,0 +1,16 @@
+{
+  "name": "tech-tuesday-drum-room",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "24.x" },
+  "scripts": {
+    "predev": "npm run build --workspace @pad-room/drum-machine",
+    "dev": "vite",
+    "prebuild": "npm run build --workspace @pad-room/drum-machine",
+    "build": "vite build --base=./",
+    "preview": "vite preview"
+  },
+  "dependencies": { "@pad-room/drum-machine": "*" },
+  "devDependencies": { "vite": "^8.4.6" }
+}

@@ -5,7 +5,8 @@
   "type": "module",
   "workspaces": [
     "packages/drum-machine",
-    "apps/pad-room"
+    "apps/pad-room",
+    "apps/student-template"
   ],
   "scripts": {
     "dev": "npm run dev --workspace pad-room --",

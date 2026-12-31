@@ -1,6 +1,6 @@
 # Session 1 · Make an instrument
 
-**Before class.** Open a clean `student-starter` and a `finished-example` in separate VS Code windows. Confirm the demo plays in the classroom browser. In the starter, enable audio and show where to find `src/01-pads.js`. Have the [student activity](../../../apps/student-template/activities/01-pads.md) and [answer file](../answers/01-pads.js) ready.
+**Before class.** Open `apps/student-template` from a clean checkout and open `finished-example` in a separate VS Code window. Confirm the demo plays in the classroom browser. In the starter, enable audio and show where to find `src/01-pads.js`. Have the [student activity](../../../apps/student-template/activities/01-pads.md) and [answer file](../answers/01-pads.js) ready.
 
 | Minutes | Facilitate |
 | --- | --- |
