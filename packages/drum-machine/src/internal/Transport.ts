@@ -53,7 +53,8 @@ const scheduleAheadSeconds = 0.12;
 const startLeadSeconds = 0.05;
 
 export function getDurations(config: TransportConfig) {
-  const pulseSeconds = 60 / config.tempo;
+  const quarterNoteSeconds = 60 / config.tempo;
+  const pulseSeconds = quarterNoteSeconds * (4 / config.denominator);
   const barSeconds = pulseSeconds * config.numerator;
   return {
     pulseSeconds,

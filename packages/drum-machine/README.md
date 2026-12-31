@@ -68,6 +68,8 @@ State-changing commands are synchronous except `initialize()`. Subscriptions not
 
 ## Recording and layers
 
+Tempo counts quarter notes per minute in every time signature. The count-in, metronome, and grid use one pulse per denominator note, so in 6/8 they use eighth-note pulses. At 120 BPM each of those pulses lasts 0.25 seconds.
+
 `startRecording()` starts the existing count-in workflow: one bar of count-in, then capture for one complete loop. Recording continues over loop boundaries as separate passes. Each completed nonempty pass automatically becomes a new layer; an empty pass is still reported in `recording.lastCompletedPass` and does not create a layer. Existing layers continue playing during overdub. The application observes the new layers in snapshots and does not convert passes itself.
 
 ```ts

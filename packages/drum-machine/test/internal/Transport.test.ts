@@ -30,11 +30,20 @@ describe("transport timing", () => {
       loopSeconds: 8,
     });
     expect(getDurations({ tempo: 120, numerator: 6, denominator: 8, loopBars: 2 })).toEqual({
-      pulseSeconds: 0.5,
-      barSeconds: 3,
-      loopSeconds: 6,
+      pulseSeconds: 0.25,
+      barSeconds: 1.5,
+      loopSeconds: 3,
     });
-    expect(getDurations({ tempo: 120, numerator: 3, denominator: 2, loopBars: 1 }).pulseSeconds).toBe(0.5);
+    expect(getDurations({ tempo: 120, numerator: 3, denominator: 2, loopBars: 1 })).toEqual({
+      pulseSeconds: 1,
+      barSeconds: 3,
+      loopSeconds: 3,
+    });
+    expect(getDurations({ tempo: 120, numerator: 7, denominator: 16, loopBars: 2 })).toEqual({
+      pulseSeconds: 0.125,
+      barSeconds: 0.875,
+      loopSeconds: 1.75,
+    });
   });
 
   it("rejects configuration outside supported ranges", () => {
@@ -65,17 +74,23 @@ describe("transport timing", () => {
   it("runs a one-bar count-in before recording and schedules clicks on the audio clock", () => {
     vi.useFakeTimers();
     const clock = audioClock();
-    const transport = new Transport(clock.audio);
+    const transport = new Transport(clock.audio, { tempo: 120, numerator: 6, denominator: 8, loopBars: 1 });
 
     const timing = transport.startWithCountIn();
-    expect(timing?.loopStart).toBe(2.05);
+    expect(timing?.loopStart).toBe(1.55);
     expect(transport.getSnapshot().phase).toBe("count-in");
     expect(clock.scheduled.map(({ time }) => time)).toEqual([0.05]);
 
-    clock.advanceTo(2.05);
+    for (let pulse = 1; pulse < 6; pulse += 1) {
+      clock.advanceTo(0.05 + pulse * 0.25);
+      vi.advanceTimersByTime(25);
+    }
+    expect(clock.scheduled.map(({ time }) => time)).toEqual([0.05, 0.3, 0.55, 0.8, 1.05, 1.3]);
+
+    clock.advanceTo(1.55);
     vi.advanceTimersByTime(25);
     expect(transport.getSnapshot()).toMatchObject({ phase: "playing", bar: 1, pulse: 1 });
-    expect(clock.scheduled.map(({ time }) => time)).not.toContain(2.05);
+    expect(clock.scheduled).toHaveLength(6);
     transport.dispose();
   });
 

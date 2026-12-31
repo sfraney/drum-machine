@@ -26,6 +26,7 @@ export type QuantizedPosition = Readonly<{
 }>;
 
 export type TransportConfig = Readonly<{
+  /** Quarter notes per minute. */
   tempo: number;
   numerator: number;
   denominator: 2 | 4 | 8 | 16;
@@ -63,6 +64,7 @@ export type ProjectDocument<Id extends string = string> = Readonly<{
   format: "pad-room-project";
   version: 1;
   settings: Readonly<{
+    /** Quarter notes per minute. */
     tempo: number;
     timeSignature: Readonly<{ numerator: number; denominator: TransportConfig["denominator"] }>;
     loopBars: number;

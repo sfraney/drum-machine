@@ -11,7 +11,7 @@ export async function renderProjectWav({ project: inputProject, pads, sampleRate
     denominator: project.settings.timeSignature.denominator,
     loopBars: project.settings.loopBars,
   };
-  const { loopSeconds } = getDurations(config);
+  const { loopSeconds, pulseSeconds } = getDurations(config);
   const frameCount = Math.ceil(loopSeconds * sampleRate);
   const context = new OfflineAudioContext(2, frameCount, sampleRate);
   const neededPads = new Set(project.layers.filter((layer) => !layer.muted).flatMap((layer) => layer.events.map((event) => event.pad)));
@@ -20,7 +20,7 @@ export async function renderProjectWav({ project: inputProject, pads, sampleRate
   if (missing.length > 0) throw new Error(`Project refers to unavailable pads: ${missing.join(", ")}.`);
 
   const loaded = await new SampleLoader(definitions).load(context);
-  const secondsPerStep = (60 / config.tempo) / project.settings.subdivisionsPerBeat;
+  const secondsPerStep = pulseSeconds / project.settings.subdivisionsPerBeat;
   for (const layer of project.layers) {
     if (layer.muted) continue;
     for (const event of layer.events) {

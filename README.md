@@ -5,7 +5,7 @@ Pad Room is a browser-based drum performance and looping app. Play drum samples 
 ## Features
 
 - Ten built-in electronic drum pads with locally bundled WAV samples. Live hits can overlap and repeat.
-- Configurable tempo (40–240 BPM), time signature, one-to-four-bar loop length, and four- or eight-part beat grid.
+- Configurable tempo from 40 to 240 quarter notes per minute, time signature, one-to-four-bar loop length, and four- or eight-part beat grid.
 - Audio-clock transport with play, pause/resume, reset, an optional metronome, and a count-in before recording.
 - Quantized loop recording and overdubbing. Each take becomes a separate layer and only takes with hits are kept.
 - Layer selection, mute/unmute, and independent deletion.

@@ -144,12 +144,49 @@ describe("public DrumMachine API", () => {
     expect(machine.getSnapshot().layers).toEqual([]);
   });
 
+  it("uses the same 6/8 grid timing for recording, editing, project reload, and playback", async () => {
+    vi.useFakeTimers();
+    const machine = createMachine();
+    machine.setTransportConfig({ tempo: 120, numerator: 6, denominator: 8 });
+    await machine.initialize();
+    machine.startRecording();
+
+    audio().currentTime = 1.8;
+    vi.advanceTimersByTime(25);
+    machine.playPad("kick");
+    audio().currentTime = 3.06;
+    vi.advanceTimersByTime(25);
+
+    const [layer] = machine.getSnapshot().layers;
+    expect(layer?.events).toMatchObject([{ pad: "kick", step: 4, positionSeconds: 0.25 }]);
+    machine.reset();
+    machine.addLayerEvent(layer!.id, { pad: "snare", step: 4 });
+    expect(machine.getSnapshot().layers[0]?.events.map(({ positionSeconds }) => positionSeconds)).toEqual([0.25, 0.25]);
+
+    const saved = machine.getProject();
+    const loaded = parseProjectText<"kick" | "snare">(serializeProject(saved));
+    expect(loaded).toEqual(saved);
+    expect(loaded).toMatchObject({ version: 1, settings: { tempo: 120 } });
+    machine.replaceProject(loaded);
+    expect(machine.getSnapshot().layers[0]?.events.map(({ positionSeconds }) => positionSeconds)).toEqual([0.25, 0.25]);
+
+    audio().currentTime = 5;
+    const firstPlaybackSource = audio().sources.length;
+    machine.start();
+    audio().currentTime = 5.25;
+    vi.advanceTimersByTime(25);
+    audio().currentTime = 6.75;
+    vi.advanceTimersByTime(25);
+    const startTimes = audio().sources.slice(firstPlaybackSource).map(({ start }) => start.mock.calls[0]?.[0]);
+    expect(startTimes).toEqual([5.3, 5.3, 6.8, 6.8]);
+  });
+
   it("keeps ProjectStorage separate and renders WAV without a live machine", async () => {
-    const project = createProjectDocument({ tempo: 120, numerator: 4, denominator: 4, loopBars: 1 }, 4, [{
+    const project = createProjectDocument({ tempo: 120, numerator: 6, denominator: 8, loopBars: 1 }, 4, [{
       id: "layer-1",
       name: "Layer 1",
       muted: false,
-      events: [{ pad: "kick", step: 1, positionSeconds: 0.125, unquantizedPositionSeconds: 0.12 }],
+      events: [{ pad: "kick", step: 4, positionSeconds: 0.25, unquantizedPositionSeconds: 0.25 }],
     }]);
     const storage = new MemoryProjectStorage();
     await storage.saveCurrent(project);
@@ -157,14 +194,14 @@ describe("public DrumMachine API", () => {
 
     class OfflineContext extends TestAudioContext {
       static instances: OfflineContext[] = [];
-      numberOfChannels = 2;
-      length = 8;
-      sampleRate = 8000;
+      constructor(readonly numberOfChannels: number, readonly length: number, readonly sampleRate: number) {
+        super();
+      }
       startRendering = vi.fn(async () => ({
         numberOfChannels: 2,
         length: 8,
         sampleRate: 8000,
-        getChannelData: () => new Float32Array(8),
+        getChannelData: () => new Float32Array(this.length),
       } as unknown as AudioBuffer));
     }
     vi.stubGlobal("OfflineAudioContext", OfflineContext);
@@ -172,6 +209,8 @@ describe("public DrumMachine API", () => {
 
     expect(TestAudioContext.instances).toHaveLength(0);
     expect(OfflineContext.instances).toHaveLength(1);
+    expect(OfflineContext.instances[0]).toMatchObject({ length: 12000, sampleRate: 8000 });
+    expect(OfflineContext.instances[0]?.sources[0]?.start).toHaveBeenCalledWith(0.25);
     expect(wav.type).toBe("audio/wav");
     expect(await wav.slice(0, 4).text()).toBe("RIFF");
   });

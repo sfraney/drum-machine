@@ -17,7 +17,7 @@ import {
   validateProjectDocument,
 } from "./Project.js";
 import { Recorder } from "./Recorder.js";
-import { Transport, type TransportConfig } from "./Transport.js";
+import { getDurations, Transport, type TransportConfig } from "./Transport.js";
 import type { SampleName } from "./types.js";
 import { definePadCatalog } from "./PadCatalog.js";
 
@@ -167,7 +167,7 @@ class DrumMachineImpl implements DrumMachine<string> {
     if (phase === "paused") this.transport.reset();
     const timing = this.transport.startWithCountIn();
     if (!timing) return;
-    const pulseSeconds = 60 / this.transport.getSnapshot().config.tempo;
+    const { pulseSeconds } = getDurations(this.transport.getSnapshot().config);
     this.recorder.start({
       loopStart: timing.loopStart,
       loopSeconds: timing.loopSeconds,
@@ -209,7 +209,7 @@ class DrumMachineImpl implements DrumMachine<string> {
   addLayerEvent(layerId: string, event: Omit<PublicRecordedEvent<string>, "positionSeconds" | "unquantizedPositionSeconds">): void {
     this.assertActive();
     if (!this.availablePadIds.includes(event.pad)) throw new Error(`Unknown pad: ${event.pad}`);
-    const pulseSeconds = 60 / this.transport.getSnapshot().config.tempo;
+    const { pulseSeconds } = getDurations(this.transport.getSnapshot().config);
     const positionSeconds = event.step * (pulseSeconds / this.subdivision);
     this.layers.addEvent(layerId, { ...event, positionSeconds, unquantizedPositionSeconds: positionSeconds });
   }

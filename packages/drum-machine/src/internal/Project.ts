@@ -147,7 +147,8 @@ export function toRuntimeProject(project: ProjectDocument): RuntimeProject {
     denominator: project.settings.timeSignature.denominator,
     loopBars: project.settings.loopBars,
   };
-  const secondsPerStep = (60 / config.tempo) / project.settings.subdivisionsPerBeat;
+  const { pulseSeconds } = getDurations(config);
+  const secondsPerStep = pulseSeconds / project.settings.subdivisionsPerBeat;
   return {
     config,
     subdivisionsPerBeat: project.settings.subdivisionsPerBeat,
