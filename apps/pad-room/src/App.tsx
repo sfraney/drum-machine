@@ -16,7 +16,7 @@ import type { SampleName } from "./audio/samples";
 import { DrumPadGrid } from "./components/DrumPadGrid";
 import { LayerList } from "./components/LayerList";
 import { LayerTimeline } from "./components/LayerTimeline";
-import { downloadProjectFile, downloadWav, readProjectFile } from "./audio/ProjectFiles";
+import { exportProjectFile, exportWavFile, readProjectFile, type ExportResult } from "./audio/ProjectFiles";
 import { padDefinitions, samples } from "./audio/samples";
 import { padLabels } from "./components/DrumPadGrid";
 
@@ -65,9 +65,10 @@ export default function App({ projectStorage }: AppProps = {}) {
   const [resolvedImport, setResolvedImport] = useState<ProjectDocument | null>(null);
   const [replacements, setReplacements] = useState<Record<string, SampleName>>({});
   const [importError, setImportError] = useState("");
-  const [exportedCurrentProject, setExportedCurrentProject] = useState(false);
-  const [wavExporting, setWavExporting] = useState(false);
-  const [wavNotice, setWavNotice] = useState("");
+  const [importExportResult, setImportExportResult] = useState<Exclude<ExportResult, "canceled"> | null>(null);
+  const [exportPending, setExportPending] = useState(false);
+  const [exportNotice, setExportNotice] = useState<{ message: string; error?: true } | null>(null);
+  const exportInProgress = useRef(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const tabButtons = useRef<Array<HTMLButtonElement | null>>([]);
   const saveSequence = useRef(0);
@@ -179,35 +180,34 @@ export default function App({ projectStorage }: AppProps = {}) {
     machine.reset();
   };
 
-  const exportCurrentProject = () => {
-    try {
-      downloadProjectFile(createProjectDocument(transportState.config, subdivisionsPerBeat, layerState.layers));
-      setProjectError("");
-      setImportError("");
-      setExportedCurrentProject(true);
-      return true;
-    } catch (error) {
-      const message = error instanceof Error ? `Export failed: ${error.message}` : "Project export failed.";
-      setProjectError(message);
-      setImportError(message);
-      setExportedCurrentProject(false);
-      return false;
-    }
-  };
-
-  const exportLoopWav = async () => {
-    if (wavExporting || layerState.layers.length === 0) return;
-    setWavExporting(true);
-    setWavNotice("Rendering WAV…");
+  const exportCurrentProject = async (kind: "project" | "wav", fromImport = false) => {
+    if (exportInProgress.current || (kind === "wav" && layerState.layers.length === 0)) return;
+    exportInProgress.current = true;
+    setExportPending(true);
+    setExportNotice({ message: kind === "wav" ? "Rendering WAV…" : "Preparing project export…" });
+    const fileLabel = kind === "wav" ? "WAV" : "Project";
     try {
       const project = createProjectDocument(transportState.config, subdivisionsPerBeat, layerState.layers);
-      const wav = await renderProjectWav({ project, pads: padDefinitions });
-      downloadWav(wav, `pad-room-${transportState.config.tempo}bpm.wav`);
-      setWavNotice("WAV exported");
+      let result: ExportResult;
+      if (kind === "wav") {
+        const wav = await renderProjectWav({ project, pads: padDefinitions });
+        setExportNotice({ message: "Preparing WAV export…" });
+        result = await exportWavFile(wav, `pad-room-${project.settings.tempo}bpm.wav`);
+      } else {
+        result = await exportProjectFile(project);
+      }
+      if (result === "canceled") {
+        setExportNotice({ message: "Export canceled." });
+      } else {
+        if (fromImport) setImportExportResult(result);
+        setExportNotice(fromImport ? null : { message: result === "saved" ? `${fileLabel} exported` : "Download requested" });
+      }
     } catch (error) {
-      setWavNotice(error instanceof Error ? `WAV export failed: ${error.message}` : "WAV export failed.");
+      const detail = error instanceof Error ? `: ${error.message}` : ".";
+      setExportNotice({ message: `${fileLabel} export failed${detail}`, error: true });
     } finally {
-      setWavExporting(false);
+      exportInProgress.current = false;
+      setExportPending(false);
     }
   };
 
@@ -215,7 +215,8 @@ export default function App({ projectStorage }: AppProps = {}) {
     setImportError("");
     setReplacements({});
     setResolvedImport(null);
-    setExportedCurrentProject(false);
+    setImportExportResult(null);
+    setExportNotice(null);
     try {
       const project = await readProjectFile(file);
       setImportDraft(project);
@@ -237,7 +238,7 @@ export default function App({ projectStorage }: AppProps = {}) {
   };
 
   const applyImportedProject = async () => {
-    if (!resolvedImport) return;
+    if (!resolvedImport || exportInProgress.current) return;
     try {
       // Commit the new document first so a storage failure cannot discard the active project.
       await saveQueue.current.catch(() => undefined);
@@ -255,6 +256,7 @@ export default function App({ projectStorage }: AppProps = {}) {
   };
 
   const cancelImport = () => {
+    if (exportInProgress.current) return;
     setImportDraft(null);
     setResolvedImport(null);
     setReplacements({});
@@ -274,6 +276,11 @@ export default function App({ projectStorage }: AppProps = {}) {
   };
 
   const currentProjectIsNonEmpty = layerState.layers.length > 0;
+  const exportFeedback = exportNotice && (
+    <p className={exportNotice.error ? "project-tools__error" : "project-tools__status"} role={exportNotice.error ? "alert" : "status"}>
+      {exportNotice.message}
+    </p>
+  );
   const unavailableNames = importDraft ? getUnavailableSampleNames(importDraft, padDefinitions.map(({ id }) => id)) : [];
   const selectedEveryReplacement = unavailableNames.every((name) => replacements[name]);
 
@@ -306,11 +313,9 @@ export default function App({ projectStorage }: AppProps = {}) {
         <p className="intro">Enable audio, then tap a pad to play the drum kit.</p>
         <section className="project-tools" aria-label="Project files">
           <div className="project-tools__actions">
-            <button type="button" onClick={exportCurrentProject} disabled={!projectReady}>Export project</button>
-            <button type="button" onClick={() => void exportLoopWav()} disabled={!projectReady || status !== "ready" || layerState.layers.length === 0 || wavExporting}>
-              {wavExporting ? "Rendering WAV…" : "Export WAV"}
-            </button>
-            <button type="button" onClick={() => fileInput.current?.click()} disabled={!projectReady}>Import project</button>
+            <button type="button" onClick={() => void exportCurrentProject("project")} disabled={!projectReady || exportPending}>Export project</button>
+            <button type="button" onClick={() => void exportCurrentProject("wav")} disabled={!projectReady || status !== "ready" || layerState.layers.length === 0 || exportPending}>Export WAV</button>
+            <button type="button" onClick={() => fileInput.current?.click()} disabled={!projectReady || exportPending}>Import project</button>
             <input
               ref={fileInput}
               className="project-tools__file"
@@ -325,7 +330,7 @@ export default function App({ projectStorage }: AppProps = {}) {
             />
           </div>
           <p className="project-tools__status" role="status" aria-live="polite">{projectNotice}</p>
-          {wavNotice && <p className="project-tools__status" role="status" aria-live="polite">{wavNotice}</p>}
+          {!resolvedImport && exportFeedback}
           {projectError && (
             <div className="project-tools__error" role="alert">
               <span>{projectError}</span>
@@ -370,12 +375,13 @@ export default function App({ projectStorage }: AppProps = {}) {
               <p>{resolvedImport.layers.length} {resolvedImport.layers.length === 1 ? "layer" : "layers"} will replace the current project.</p>
               {currentProjectIsNonEmpty && <p>The current project has {layerState.layers.length} layers. Export it first if you want to keep a separate copy.</p>}
               {importError && <p className="project-tools__error" role="alert">{importError}</p>}
+              {exportFeedback}
               <div className="project-dialog__actions">
-                {currentProjectIsNonEmpty && <button type="button" onClick={() => { exportCurrentProject(); }} disabled={exportedCurrentProject}>
-                  {exportedCurrentProject ? "Current project exported" : "Export current project"}
+                {currentProjectIsNonEmpty && <button type="button" onClick={() => void exportCurrentProject("project", true)} disabled={exportPending || importExportResult !== null}>
+                  {importExportResult === "saved" ? "Current project exported" : importExportResult === "download-requested" ? "Download requested" : "Export current project"}
                 </button>}
-                <button type="button" onClick={() => void applyImportedProject()}>{currentProjectIsNonEmpty ? (exportedCurrentProject ? "Replace project" : "Replace without exporting") : "Import project"}</button>
-                <button type="button" onClick={cancelImport}>Cancel</button>
+                <button type="button" onClick={() => void applyImportedProject()} disabled={exportPending}>{currentProjectIsNonEmpty ? (importExportResult ? "Replace project" : "Replace without exporting") : "Import project"}</button>
+                <button type="button" onClick={cancelImport} disabled={exportPending}>Cancel</button>
               </div>
             </>
           )}

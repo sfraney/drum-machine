@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import * as projectFiles from "./audio/ProjectFiles";
 import {
   createProjectDocument,
   defaultTransportConfig,
@@ -71,6 +72,7 @@ function savedProject(pad = "kick", name = "Saved groove"): ProjectDocument {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.useRealTimers();
   vi.unstubAllGlobals();
   MockAudioContext.instances = [];
@@ -298,6 +300,42 @@ describe("App audio setup and pads", () => {
 
     expect(screen.getAllByText("Saved groove").length).toBeGreaterThan(0);
     expect(screen.queryAllByText("Incoming groove")).toHaveLength(0);
+  });
+
+  it("waits for the export before confirming that the current project can be replaced", async () => {
+    let finishSave!: (result: projectFiles.ExportResult) => void;
+    const exportProject = vi.spyOn(projectFiles, "exportProjectFile")
+      .mockImplementationOnce(() => new Promise((resolve) => { finishSave = resolve; }))
+      .mockRejectedValueOnce(new Error("Could not write the selected file."))
+      .mockResolvedValueOnce("saved");
+    const storage = new MemoryProjectStorage(savedProject());
+    render(<App projectStorage={storage} />);
+    await screen.findAllByText("Saved groove");
+    const file = projectFile(savedProject("snare", "Incoming groove"));
+    fireEvent.change(screen.getByLabelText("Choose a project file"), { target: { files: [file] } });
+    const exportButton = await screen.findByRole("button", { name: "Export current project" });
+    const replaceButton = screen.getByRole("button", { name: "Replace without exporting" });
+
+    fireEvent.click(exportButton);
+    expect(exportButton).toBeDisabled();
+    expect(replaceButton).toBeDisabled();
+    fireEvent.click(exportButton);
+    fireEvent.click(replaceButton);
+    expect(exportProject).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Current project exported")).not.toBeInTheDocument();
+
+    await act(async () => finishSave("canceled"));
+    expect(screen.getByText("Export canceled.")).toBeInTheDocument();
+    expect(replaceButton).toBeEnabled();
+    fireEvent.click(exportButton);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not write the selected file.");
+    expect(replaceButton).toBeEnabled();
+    await expect(storage.loadCurrent()).resolves.toEqual(savedProject());
+
+    fireEvent.click(exportButton);
+    expect(await screen.findByRole("button", { name: "Current project exported" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Replace project" }));
+    expect((await screen.findAllByText("Incoming groove")).length).toBeGreaterThan(0);
   });
 
   it("maps unavailable imported pads with layer context before replacing the current project", async () => {

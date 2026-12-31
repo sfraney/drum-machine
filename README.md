@@ -61,6 +61,8 @@ npm run test:consumer-types # Type-check the library's consumer fixture
 5. In Layers, select a take to inspect its timeline. Tap an empty grid cell to add a hit, click a hit to delete it, or right-click/long-press a hit to change its pad.
 6. Export the project as a Pad Room JSON file to back it up or move it to another device, or export the rendered loop as a WAV.
 
+In the Android app, either export opens the system save dialog. Choose a folder such as **Downloads**, edit the filename if needed, then tap **Save**. Find the exported file in the same folder in the Files app.
+
 Tempo, time signature, loop length, and grid settings are locked once the project contains layers. Start a new project or remove its layers to change them.
 
 ## Project structure
